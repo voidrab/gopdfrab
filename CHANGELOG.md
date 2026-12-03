@@ -20,6 +20,8 @@ Everything under `internal/` may change in any release.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-03
+
 ### Added
 
 - `Document.Signatures` reads a document's signed signature fields and checks
@@ -27,11 +29,11 @@ Everything under `internal/` may change in any release.
   verifies, that the signer's certificate chains to a trusted root
   (`SignatureOptions.Roots`, the system's by default, then
   `SignatureOptions.ExtraRoots`, such as a trusted list's authorities) and was
-  valid and fit to
-  sign when it signed, its RFC 3161 timestamp, revocation against the CRLs and
-  OCSP responses the document carries, and what was changed after signing. A
-  `Signature` gives its status, the checks behind it, the signer's
-  certificate chain, its time and where its fields show on the pages.
+  valid and fit to sign when it signed, its RFC 3161 timestamp, revocation
+  against the CRLs and OCSP responses the document carries, and what was
+  changed after signing. A `Signature` gives its `SignatureStatus`, the
+  `SignatureCheck`s behind it, the signer's certificate chain, its time and
+  where its fields show on the pages.
 
 ### Fixed
 
