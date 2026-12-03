@@ -1577,6 +1577,42 @@ func unicodeMapFor(font pdf.PDFDict) func(int) rune {
 	return func(code int) rune { return rune(table[code&0xFF]) }
 }
 
+// embeddedProgram returns the decoded data of desc's FontFile2 or FontFile3
+// stream, whichever comes first, or nil without either.
+func embeddedProgram(desc pdf.PDFDict) []byte {
+	for _, key := range []string{"FontFile2", "FontFile3"} {
+		if ff, ok := desc.Entries.Get(key).(pdf.PDFDict); ok {
+			if data, err := pdf.DecodeStream(ff); err == nil {
+				return data
+			}
+		}
+	}
+	return nil
+}
+
+// trueTypeProgram returns the tables of desc's embedded program when it is
+// TrueType, that is an sfnt with glyf outlines. The key it is stored under is
+// not trusted: some writers put an OpenType CFF font ('OTTO') in FontFile2,
+// and its glyphs have no glyf outlines to draw.
+func trueTypeProgram(desc pdf.PDFDict) (map[string][]byte, bool) {
+	tables, ok := fontprog.ParseSfnt(embeddedProgram(desc))
+	if !ok {
+		return nil, false
+	}
+	if _, ok := tables["glyf"]; !ok {
+		return nil, false
+	}
+	return tables, true
+}
+
+// cffProgram returns the CFF data of desc's embedded program, bare or inside
+// an OpenType wrapper, whether stored under FontFile3 or (mislabeled) under
+// FontFile2.
+func cffProgram(desc pdf.PDFDict) ([]byte, bool) {
+	cff := fontprog.ExtractCFFBytes(embeddedProgram(desc))
+	return cff, cff != nil
+}
+
 // buildCompositeFontInfo handles Type0/Identity-H fonts: 2-byte codes are
 // CIDs, mapped to GIDs via /CIDToGIDMap (Identity or a stream), and glyph
 // outlines come directly from the descendant's embedded program by GID --
@@ -1606,38 +1642,29 @@ func buildCompositeFontInfo(desc pdf.PDFDict) *fontInfo {
 	}
 
 	desc2, _ := desc.Entries.Get("FontDescriptor").(pdf.PDFDict)
-	if ff2, ok := desc2.Entries.Get("FontFile2").(pdf.PDFDict); ok {
-		data, err := pdf.DecodeStream(ff2)
-		if err == nil {
-			if tables, ok := fontprog.ParseSfnt(data); ok {
-				fi.glyphFor = func(code int) (GlyphPath, bool) {
-					return glyphOutlineFromTrueType(tables, cidToGID(code))
-				}
-				return fi
-			}
+	if tables, ok := trueTypeProgram(desc2); ok {
+		fi.glyphFor = func(code int) (GlyphPath, bool) {
+			return glyphOutlineFromTrueType(tables, cidToGID(code))
 		}
+		return fi
 	}
-	if ff3, ok := desc2.Entries.Get("FontFile3").(pdf.PDFDict); ok {
-		data, err := pdf.DecodeStream(ff3)
-		if err == nil {
-			cff := fontprog.ExtractCFFBytes(data)
-			if prog, ok := fontprog.ParseCFFCharstrings(cff); ok {
-				// A CID-keyed program finds a CID's glyph through the charset.
-				// Otherwise cidToGID maps the CID.
-				gidFor := cidToGID
-				if gids, ok := fontprog.CFFCIDToGID(cff); ok {
-					gidFor = func(cid int) int {
-						if gid, found := gids[cid]; found {
-							return gid
-						}
-						return -1
+	if cff, ok := cffProgram(desc2); ok {
+		if prog, ok := fontprog.ParseCFFCharstrings(cff); ok {
+			// A CID-keyed program finds a CID's glyph through the charset.
+			// Otherwise cidToGID maps the CID.
+			gidFor := cidToGID
+			if gids, ok := fontprog.CFFCIDToGID(cff); ok {
+				gidFor = func(cid int) int {
+					if gid, found := gids[cid]; found {
+						return gid
 					}
+					return -1
 				}
-				fi.glyphFor = func(code int) (GlyphPath, bool) {
-					return cffOutline(prog, gidFor(code))
-				}
-				return fi
 			}
+			fi.glyphFor = func(code int) (GlyphPath, bool) {
+				return cffOutline(prog, gidFor(code))
+			}
+			return fi
 		}
 	}
 	fi.glyphFor = func(int) (GlyphPath, bool) { return GlyphPath{}, false }
@@ -1686,54 +1713,45 @@ func buildSimpleFontInfo(font pdf.PDFDict) *fontInfo {
 			return fi
 		}
 	}
-	if ff2, ok := desc.Entries.Get("FontFile2").(pdf.PDFDict); ok {
-		data, err := pdf.DecodeStream(ff2)
-		if err == nil {
-			if tables, ok := fontprog.ParseSfnt(data); ok {
-				cmaps := fontprog.NewSimpleTrueTypeCmaps(enc, tables)
-				fi.glyphFor = func(code int) (GlyphPath, bool) {
-					if code < 0 || code > 255 {
-						return GlyphPath{}, false
-					}
-					// A code that no cmap maps is used as the glyph ID.
-					gid, found := cmaps.Lenient(code)
-					if !found {
-						gid = code
-					}
-					return glyphOutlineFromTrueType(tables, gid)
-				}
-				return fi
+	if tables, ok := trueTypeProgram(desc); ok {
+		cmaps := fontprog.NewSimpleTrueTypeCmaps(enc, tables)
+		fi.glyphFor = func(code int) (GlyphPath, bool) {
+			if code < 0 || code > 255 {
+				return GlyphPath{}, false
 			}
+			// A code that no cmap maps is used as the glyph ID.
+			gid, found := cmaps.Lenient(code)
+			if !found {
+				gid = code
+			}
+			return glyphOutlineFromTrueType(tables, gid)
 		}
+		return fi
 	}
-	if ff3, ok := desc.Entries.Get("FontFile3").(pdf.PDFDict); ok {
-		data, err := pdf.DecodeStream(ff3)
-		if err == nil {
-			cff := fontprog.ExtractCFFBytes(data)
-			if prog, ok := fontprog.ParseCFFCharstrings(cff); ok {
-				// The program's own encoding is not read; StandardEncoding,
-				// which most Type 1C programs have built in, stands in for it.
-				names := fontprog.EncodingGlyphNames(enc, fontprog.StandardEncoding)
-				gidByName := map[string]int{}
-				for gid, name := range fontprog.CFFGlyphNames(cff) {
-					if _, dup := gidByName[name]; !dup {
-						gidByName[name] = gid
-					}
+	if cff, ok := cffProgram(desc); ok {
+		if prog, ok := fontprog.ParseCFFCharstrings(cff); ok {
+			// The program's own encoding is not read; StandardEncoding,
+			// which most Type 1C programs have built in, stands in for it.
+			names := fontprog.EncodingGlyphNames(enc, fontprog.StandardEncoding)
+			gidByName := map[string]int{}
+			for gid, name := range fontprog.CFFGlyphNames(cff) {
+				if _, dup := gidByName[name]; !dup {
+					gidByName[name] = gid
 				}
-				fi.glyphFor = func(code int) (GlyphPath, bool) {
-					if code < 0 || code > 255 {
-						return GlyphPath{}, false
-					}
-					// A code whose glyph name the charset lacks is used as
-					// the glyph ID.
-					gid, found := gidByName[names[code]]
-					if !found {
-						gid = code
-					}
-					return cffOutline(prog, gid)
-				}
-				return fi
 			}
+			fi.glyphFor = func(code int) (GlyphPath, bool) {
+				if code < 0 || code > 255 {
+					return GlyphPath{}, false
+				}
+				// A code whose glyph name the charset lacks is used as
+				// the glyph ID.
+				gid, found := gidByName[names[code]]
+				if !found {
+					gid = code
+				}
+				return cffOutline(prog, gid)
+			}
+			return fi
 		}
 	}
 	// No usable embedded program: render through the bundled faces when the
