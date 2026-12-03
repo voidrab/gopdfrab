@@ -16,7 +16,7 @@ func TestLexer_BasicDictionary(t *testing.T) {
 	// Number tokens carry their payload in Int with an empty Value.
 	expected := []struct {
 		value string
-		num   int
+		num   int64
 	}{
 		{"<<", 0}, {"Type", 0}, {"Catalog", 0}, {"Pages", 0},
 		{"", 1}, {"", 0}, {"R", 0}, {">>", 0},

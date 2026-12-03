@@ -20,12 +20,12 @@ type Token struct {
 
 // IntValue returns t's integer payload. Only a malformed-number token, whose
 // Value is set, is re-parsed, and a parse error is ignored: the result is
-// whatever strconv.Atoi returns for Value.
-func (t Token) IntValue() int {
+// whatever strconv.ParseInt returns for Value.
+func (t Token) IntValue() int64 {
 	if t.Value == "" {
-		return int(t.Int)
+		return t.Int
 	}
-	i, _ := strconv.Atoi(t.Value)
+	i, _ := strconv.ParseInt(t.Value, 10, 64)
 	return i
 }
 
@@ -238,7 +238,7 @@ func (l *Lexer) validateObjectStart() (int, int64, []error) {
 		errs = append(errs, fmt.Errorf("'obj' keyword not followed by single EOL: %v", err))
 	}
 
-	return objTok.IntValue(), skipped, errs
+	return int(objTok.IntValue()), skipped, errs
 }
 
 // validateEndObj validates the framing around an unconsumed endobj keyword
