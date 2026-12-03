@@ -531,7 +531,9 @@ func ParseCFFTopDict(cff []byte) (td CFFTopDict, ok bool) {
 
 	// Read the operators we need. CFFDictNumbers decodes nibble reals, which
 	// is how FontMatrix is always written.
-	return td, CFFDictNumbers(topDict, func(operator int, operands []float64) {
+	// The callback fills td, so the call must finish before td is read: in
+	// "return td, CFFDictNumbers(...)" the order of the two is unspecified.
+	ok = CFFDictNumbers(topDict, func(operator int, operands []float64) {
 		first := func() (int, bool) {
 			if len(operands) == 0 {
 				return 0, false
@@ -567,6 +569,7 @@ func ParseCFFTopDict(cff []byte) (td CFFTopDict, ok bool) {
 			}
 		}
 	})
+	return td, ok
 }
 
 // ParseCFFCharsetCIDs parses a CFF Charset table (CID-keyed fonts store CIDs
