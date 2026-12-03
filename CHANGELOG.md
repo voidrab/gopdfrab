@@ -38,6 +38,12 @@ Everything under `internal/` may change in any release.
 - An object that an incremental update moved into an object stream is read as
   the update wrote it. The reader took the older revision's copy when that
   revision used a classic cross-reference table.
+- A CFF font program's Top DICT is read only after it is parsed. With
+  compilers that read it first, such as TinyGo, every CFF font failed to load
+  and a substitute was drawn instead.
+- Integers are held in 64 bits on every platform. Where `int` is 32 bits wide,
+  as in TinyGo's WebAssembly builds, an integer past ±2^31 did not fit and
+  escaped the implementation-limit checks.
 
 ## [1.6.0] - 2026-11-17
 
