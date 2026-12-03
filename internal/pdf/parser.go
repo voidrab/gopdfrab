@@ -210,7 +210,7 @@ func parseObject(l *Lexer, tok Token) (PDFValue, error) {
 		tok3 := l.NextToken()
 
 		if tok2.Type == TokenInteger && tok3.Type == TokenKeyword && tok3.Value == "R" {
-			return PDFRef{ObjNum: tok.IntValue(), GenNum: tok2.IntValue()}, nil
+			return PDFRef{ObjNum: int(tok.IntValue()), GenNum: int(tok2.IntValue())}, nil
 		} else {
 			l.UnreadToken(tok3)
 			l.UnreadToken(tok2)

@@ -16,7 +16,7 @@ type PDFValue any
 
 type PDFHexString struct{ Value string }
 type PDFString struct{ Value string }
-type PDFInteger int
+type PDFInteger int64
 type PDFReal float32
 
 // RealOf returns the PDFReal nearest f. A nonzero f keeps its sign and stays

@@ -125,7 +125,7 @@ func (d *Reader) decodeObjStm(streamObjNum int) ([]objStmEntry, error) {
 		if numTok.Type != TokenInteger || offTok.Type != TokenInteger {
 			return nil, fmt.Errorf("object stream %d: malformed header at entry %d", streamObjNum, i)
 		}
-		pairs = append(pairs, pair{numTok.IntValue(), offTok.IntValue()})
+		pairs = append(pairs, pair{int(numTok.IntValue()), int(offTok.IntValue())})
 	}
 
 	entries := make([]objStmEntry, 0, len(pairs))
