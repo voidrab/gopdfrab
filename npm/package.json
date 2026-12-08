@@ -1,0 +1,46 @@
+{
+  "name": "gopdfrab",
+  "version": "0.0.0-dev",
+  "description": "Verify and convert PDF/A documents (PDF/A-1b, PDF/A-2b) in the browser and Node.js. WebAssembly build of the gopdfrab Go library.",
+  "keywords": ["pdf", "pdf/a", "pdfa", "pdf-a", "validator", "verapdf", "archiving", "wasm", "webassembly", "zugferd", "factur-x"],
+  "homepage": "https://gopdfrab.voidrab.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/voidrab/gopdfrab.git",
+    "directory": "npm"
+  },
+  "bugs": "https://github.com/voidrab/gopdfrab/issues",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "node": "./src/node.js",
+      "default": "./src/browser.js"
+    },
+    "./gopdfrab.wasm": "./dist/gopdfrab.wasm",
+    "./gopdfrab-verify.wasm": "./dist/gopdfrab-verify.wasm",
+    "./package.json": "./package.json"
+  },
+  "types": "./index.d.ts",
+  "bin": {
+    "gopdfrab": "bin/gopdfrab.js"
+  },
+  "files": [
+    "bin/",
+    "dist/",
+    "src/",
+    "licenses/",
+    "index.d.ts",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "sh scripts/build.sh",
+    "test": "node --test test/*.test.js"
+  }
+}

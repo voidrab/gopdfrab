@@ -1,0 +1,7 @@
+# Written by scripts/build.sh
+/dist/
+/licenses/
+/LICENSE
+/NOTICE
+node_modules/
+*.tgz
