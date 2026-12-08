@@ -1,0 +1,165 @@
+# Checks the release channels on every change to them, so a broken release
+# configuration shows up in a pull request rather than on a tag: a GoReleaser
+# snapshot with the container image, the npm package's build and tests, and the
+# GitHub Action on all three runner platforms.
+
+name: Packaging
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main", "release/**" ]
+    paths:
+      - '.goreleaser.yaml'
+      - 'packaging/**'
+      - 'npm/**'
+      - 'action/**'
+      - 'wasm/**'
+      - 'cmd/**'
+      - 'go.mod'
+      - '.github/workflows/packaging.yml'
+      - '.github/workflows/release.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  goreleaser:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: '1.26.4'
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Check the configuration
+      uses: goreleaser/goreleaser-action@v6
+      with:
+        distribution: goreleaser
+        version: '~> v2.20'
+        args: check
+
+    - name: Snapshot build, without publishing
+      uses: goreleaser/goreleaser-action@v6
+      with:
+        distribution: goreleaser
+        version: '~> v2.20'
+        args: release --snapshot --clean
+
+    - name: Run the snapshot binary and image
+      run: |
+        ./dist/gopdfrab_linux_amd64_v1/gopdfrab version
+        image=$(docker images --format '{{.Repository}}:{{.Tag}}' ghcr.io/voidrab/gopdfrab | grep -i snapshot | head -n1)
+        if [ -n "$image" ]; then
+          docker run --rm "$image" version
+        else
+          # A multi-platform buildx build stays in the build cache; build the
+          # runner's platform into the local image store to try it.
+          mkdir -p ctx/linux/amd64
+          cp dist/gopdfrab_linux_amd64_v1/gopdfrab ctx/linux/amd64/
+          docker buildx build --load --platform linux/amd64 -t gopdfrab:ci -f packaging/docker/Dockerfile ctx
+          docker run --rm gopdfrab:ci version
+        fi
+
+  npm:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: npm
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: '1.26.4'
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Build
+      run: npm run build
+    - name: Test
+      run: npm test
+    - name: Pack
+      run: npm pack --dry-run
+
+  npm-node18:
+    # The oldest Node.js the package supports, which lacks a global crypto.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: npm
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: '1.26.4'
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+    - name: Build
+      run: npm run build
+    - name: Test
+      run: npm test
+
+  action:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@v4
+
+    # Releases before the first GoReleaser release have no archives, so the
+    # action falls back to go install; this keeps that path working.
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: '1.26.4'
+
+    - name: Check one conformant and one non-conformant file
+      id: check
+      uses: ./action
+      with:
+        paths: |
+          tests/veraPDF/PDF_A-1b/6.6 Actions/6.6.1 General/veraPDF test suite 6-6-1-t02-pass-a.pdf
+          tests/Isartor/PDFA-1b/6.9 Interactive Forms/isartor-6-9-t01-fail-a.pdf
+        fail-on: never
+
+    - name: Check the outputs
+      shell: bash
+      run: |
+        test "${{ steps.check.outputs.result }}" = fail
+        test "${{ steps.check.outputs.passed }}" = 1
+        test "${{ steps.check.outputs.failed }}" = 1
+        test "${{ steps.check.outputs.errored }}" = 0
+        test -s "${{ steps.check.outputs.report }}"
+
+    - name: Fail on a non-conformant file
+      id: strict
+      continue-on-error: true
+      uses: ./action
+      with:
+        paths: tests/Isartor/PDFA-1b/6.9 Interactive Forms/isartor-6-9-t01-fail-a.pdf
+        annotate: "false"
+        summary: "false"
+
+    - name: Check that it failed
+      shell: bash
+      run: test "${{ steps.strict.outcome }}" = failure

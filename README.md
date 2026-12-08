@@ -23,6 +23,17 @@ versioning policy. PDF/A-2u, PDF/A-3 and PDF/A-4 come next.
 
 ## Command-line tool
 
+Install it with Go, or take a ready-made binary:
+
+| Where                | How                                                                                           |
+| -------------------- | --------------------------------------------------------------------------------------------- |
+| Go                   | `go install github.com/voidrab/gopdfrab/cmd/gopdfrab@latest`                                  |
+| Linux, macOS, Windows | an archive from the [releases](https://github.com/voidrab/gopdfrab/releases), with `checksums.txt` |
+| Homebrew (macOS)     | `brew install --cask voidrab/tap/gopdfrab`                                                    |
+| Scoop (Windows)      | `scoop bucket add voidrab https://github.com/voidrab/scoop-bucket` then `scoop install gopdfrab` |
+| Docker               | `docker run --rm -v "$PWD:/work" ghcr.io/voidrab/gopdfrab verify /work`                       |
+| Node.js              | `npx gopdfrab verify report.pdf` (the WebAssembly build; see [WebAssembly](#webassembly))      |
+
 ```bash
 go install github.com/voidrab/gopdfrab/cmd/gopdfrab@latest
 
@@ -376,6 +387,31 @@ Each registers globals that take a `Uint8Array` and an optional profile name
 and return a Promise: `gopdfrabVerify(bytes, profile?)` and, in the full module
 only, `gopdfrabConvert(bytes, profile?)`. The doc comments in `wasm/main.go`
 and `wasm/internal/jsapi` are the reference.
+
+For JavaScript, the [`gopdfrab`](https://www.npmjs.com/package/gopdfrab) npm
+package wraps both modules with a typed API for browsers and Node.js, loading
+each on first use; [`npm/`](npm/README.md) is its source:
+
+```js
+import { verify, convert } from "gopdfrab";
+
+const result = await verify(pdfBytes, "pdfa2b");
+```
+
+## In CI
+
+The [PDF/A check action](action/README.md) verifies PDFs in a GitHub Actions
+workflow, annotates each file that fails and writes a job summary:
+
+```yaml
+- uses: voidrab/gopdfrab/action@v1.8.0
+  with:
+    paths: docs/
+    profile: pdfa2b
+```
+
+The container image does the same in any other CI:
+`docker run --rm -v "$PWD:/work" ghcr.io/voidrab/gopdfrab verify /work`.
 
 ## Performance
 
