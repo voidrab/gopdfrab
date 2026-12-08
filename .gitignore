@@ -63,3 +63,7 @@ testdata/fuzz/
 
 # CLI binary if built without -o from the repo root
 /gopdfrab
+
+# GoReleaser output; kept out of the tree so release builds stay clean
+# and Go stamps the tag as the version
+/dist/

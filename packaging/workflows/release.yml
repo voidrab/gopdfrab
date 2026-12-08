@@ -1,0 +1,151 @@
+# Publishes a release when a version tag is pushed: the CLI archives, the
+# Homebrew cask, the Scoop manifest and the container image (GoReleaser), the
+# npm package, and a copy of the GitHub Action for the Marketplace.
+#
+# Channels whose secret is not set are built but not published, so a fresh
+# fork releases what it can. RELEASING.md lists the secrets and the one-time
+# setup each channel needs.
+
+name: Release
+
+on:
+  push:
+    tags: [ "v*" ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+
+  goreleaser:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # the GitHub release
+      packages: write   # ghcr.io/voidrab/gopdfrab
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0  # GoReleaser compares against the previous tag
+
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: '1.26.4'
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Log in to GitHub Container Registry
+      uses: docker/login-action@v3
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Release
+      uses: goreleaser/goreleaser-action@v6
+      with:
+        distribution: goreleaser
+        version: '~> v2.20'
+        args: release --clean
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+        SCOOP_BUCKET_GITHUB_TOKEN: ${{ secrets.SCOOP_BUCKET_GITHUB_TOKEN }}
+
+  npm:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # npm provenance
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    defaults:
+      run:
+        working-directory: npm
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: '1.26.4'
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+        registry-url: 'https://registry.npmjs.org'
+
+    - name: Build
+      run: npm run build
+
+    - name: Test
+      run: npm test
+
+    - name: Set the version from the tag
+      run: npm version --no-git-tag-version "${GITHUB_REF_NAME#v}"
+
+    - name: Publish
+      if: env.NPM_TOKEN != ''
+      env:
+        NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      run: |
+        # A pre-release (v1.9.0-rc.1) goes to the "next" dist-tag, so
+        # `npm install gopdfrab` keeps installing the latest stable release.
+        case "$GITHUB_REF_NAME" in
+          *-*) npm publish --provenance --access public --tag next ;;
+          *)   npm publish --provenance --access public ;;
+        esac
+
+    - name: Skip publishing
+      if: env.NPM_TOKEN == ''
+      run: echo "::notice title=npm::NPM_TOKEN is not set; the package was built and tested but not published."
+
+  action:
+    # Copies action/ to voidrab/pdfa-action, the repository the Marketplace
+    # lists (it accepts only a repository with the action at its root and no
+    # workflows), and tags it with this version and its major version.
+    runs-on: ubuntu-latest
+    needs: goreleaser   # the action downloads this release's archives
+    permissions:
+      contents: read
+    env:
+      ACTION_REPO_TOKEN: ${{ secrets.ACTION_REPO_TOKEN }}
+    steps:
+    - uses: actions/checkout@v4
+      if: env.ACTION_REPO_TOKEN != ''
+
+    - name: Publish to voidrab/pdfa-action
+      if: env.ACTION_REPO_TOKEN != '' && !contains(github.ref_name, '-')
+      env:
+        GH_TOKEN: ${{ secrets.ACTION_REPO_TOKEN }}
+      run: |
+        set -euo pipefail
+        tag="$GITHUB_REF_NAME"
+        major="${tag%%.*}"
+        git clone "https://x-access-token:${GH_TOKEN}@github.com/voidrab/pdfa-action.git" mirror
+        find mirror -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+        cp -R action/. mirror/
+        cp LICENSE mirror/LICENSE
+        cd mirror
+        git config user.name "gopdfrab-release-bot"
+        git config user.email "noreply@voidrab.com"
+        git add -A
+        git commit -m "gopdfrab ${tag}" || echo "No changes to the action since the last release"
+        git tag -f "$tag"
+        git tag -f "$major"
+        git push origin HEAD:main
+        git push -f origin "$tag" "$major"
+        if ! gh release view "$tag" --repo voidrab/pdfa-action >/dev/null 2>&1; then
+          gh release create "$tag" --repo voidrab/pdfa-action --title "$tag" \
+            --notes "Checks PDFs with gopdfrab ${tag}. See https://github.com/voidrab/gopdfrab/blob/${tag}/CHANGELOG.md."
+        fi
+
+    - name: Skip publishing
+      if: env.ACTION_REPO_TOKEN == ''
+      run: echo "::notice title=action::ACTION_REPO_TOKEN is not set; voidrab/pdfa-action was not updated. Use voidrab/gopdfrab/action@${GITHUB_REF_NAME} meanwhile."
