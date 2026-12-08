@@ -403,7 +403,7 @@ The [PDF/A check action](action/README.md) verifies PDFs in a GitHub Actions
 workflow, annotates each file that fails and writes a job summary:
 
 ```yaml
-- uses: voidrab/gopdfrab/action@v1.8.0
+- uses: voidrab/pdfa-action@v1
   with:
     paths: docs/
     profile: pdfa2b

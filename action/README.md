@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # ... the steps that produce your PDFs ...
-      - uses: voidrab/gopdfrab/action@v1.8.0
+      - uses: voidrab/pdfa-action@v1
         with:
           paths: |
             out/invoices/
@@ -54,7 +54,7 @@ It runs on Linux, macOS and Windows runners, on x64 and ARM64.
 
 ```yaml
       - id: pdfa
-        uses: voidrab/gopdfrab/action@v1.8.0
+        uses: voidrab/pdfa-action@v1
         with:
           fail-on: never
       - run: echo "${{ steps.pdfa.outputs.failed }} files are not PDF/A"
