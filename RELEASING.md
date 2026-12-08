@@ -93,6 +93,5 @@ Users can already refer to the action here, before any of that, as
 
 ## Not automated yet
 
-winget and the AUR are not wired up. Viewrab has templates for both in
-`packaging/`; GoReleaser has `winget` and `aurs` sections when they are
-wanted.
+winget and the AUR are not wired up. GoReleaser has `winget` and `aurs`
+sections for them when they are wanted.
