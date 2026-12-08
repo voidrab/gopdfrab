@@ -58,7 +58,7 @@ release:
   header: |
     See [CHANGELOG.md](https://github.com/voidrab/gopdfrab/blob/{{ .Tag }}/CHANGELOG.md#{{ replace .Version "." "" }}) for what changed.
 
-    Install: `go install github.com/voidrab/gopdfrab/cmd/gopdfrab@{{ .Tag }}`, download an archive below, `brew install --cask voidrab/tap/gopdfrab`, `scoop bucket add voidrab https://github.com/voidrab/scoop-bucket; scoop install gopdfrab`, `docker run --rm -v "$PWD:/work" ghcr.io/voidrab/gopdfrab:{{ .Version }} verify /work`, or `npm install gopdfrab` for the WebAssembly build.
+    Install: `go install github.com/voidrab/gopdfrab/cmd/gopdfrab@{{ .Tag }}`, download an archive below, `brew install --cask voidrab/tap/gopdfrab`, `scoop bucket add voidrab https://github.com/voidrab/scoop-bucket; scoop install gopdfrab`, or `docker run --rm -v "$PWD:/work" ghcr.io/voidrab/gopdfrab:{{ .Version }} verify /work`.
 
 # Homebrew (macOS). Needs the voidrab/homebrew-tap repository and a token
 # that can push to it; without the token the cask is built but not pushed.
@@ -68,7 +68,10 @@ homebrew_casks:
     repository:
       owner: voidrab
       name: homebrew-tap
-      token: '{{ envOrDefault "HOMEBREW_TAP_GITHUB_TOKEN" "" }}'
+      # The token is applied without the extra template functions, so
+      # envOrDefault is not available here; the release workflow always
+      # defines the variable, empty when the secret is not set.
+      token: '{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}'
     skip_upload: '{{ if eq (envOrDefault "HOMEBREW_TAP_GITHUB_TOKEN" "") "" }}true{{ end }}'
     homepage: https://gopdfrab.voidrab.com
     description: Verify and convert PDF/A documents (PDF/A-1b, PDF/A-2b)
@@ -94,7 +97,10 @@ scoops:
     repository:
       owner: voidrab
       name: scoop-bucket
-      token: '{{ envOrDefault "SCOOP_BUCKET_GITHUB_TOKEN" "" }}'
+      # The token is applied without the extra template functions, so
+      # envOrDefault is not available here; the release workflow always
+      # defines the variable, empty when the secret is not set.
+      token: '{{ .Env.SCOOP_BUCKET_GITHUB_TOKEN }}'
     skip_upload: '{{ if eq (envOrDefault "SCOOP_BUCKET_GITHUB_TOKEN" "") "" }}true{{ end }}'
     homepage: https://gopdfrab.voidrab.com
     description: Verify and convert PDF/A documents (PDF/A-1b, PDF/A-2b)
