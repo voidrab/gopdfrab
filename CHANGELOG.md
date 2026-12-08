@@ -20,6 +20,18 @@ Everything under `internal/` may change in any release.
 
 ## [Unreleased]
 
+### Added
+
+- Release automation: a version tag now publishes CLI archives for Linux,
+  macOS and Windows (amd64 and arm64) with checksums, a Homebrew cask, a Scoop
+  manifest, a container image at `ghcr.io/voidrab/gopdfrab`, and the npm
+  package (`.goreleaser.yaml`, `.github/workflows/release.yml`; see
+  `RELEASING.md`).
+- `gopdfrab` on npm: the WebAssembly builds with a typed `verify`/`convert`
+  API for browsers and Node.js, and `npx gopdfrab` (`npm/`).
+- A GitHub Action that verifies PDFs in CI with annotations and a job summary
+  (`action/`).
+
 ## [1.7.0] - 2026-12-03
 
 ### Added

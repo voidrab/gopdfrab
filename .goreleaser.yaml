@@ -1,0 +1,128 @@
+# GoReleaser builds the gopdfrab CLI for every release tag and publishes it.
+# The release workflow (.github/workflows/release.yml) runs it; RELEASING.md
+# describes the whole release and the secrets each channel needs.
+#
+# Check the file and try a local build without publishing:
+#
+#	goreleaser check
+#	goreleaser release --snapshot --clean --skip=docker
+version: 2
+
+project_name: gopdfrab
+
+builds:
+  - id: gopdfrab
+    main: ./cmd/gopdfrab
+    binary: gopdfrab
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    # No -X: the CLI reads its version from the build info, which Go 1.24 and
+    # later stamp from the release tag. That needs a clean tree, so dist/ is
+    # gitignored.
+    ldflags:
+      - -s -w
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+
+archives:
+  - id: gopdfrab
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    # gopdfrab_1.8.0_linux_amd64.tar.gz; the GitHub Action relies on this
+    # name, so change both together.
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - NOTICE
+      - README.md
+      - CHANGELOG.md
+
+checksum:
+  name_template: checksums.txt
+
+source:
+  enabled: false
+
+changelog:
+  # CHANGELOG.md is the record; the release page links to it.
+  disable: true
+
+release:
+  github:
+    owner: voidrab
+    name: gopdfrab
+  header: |
+    See [CHANGELOG.md](https://github.com/voidrab/gopdfrab/blob/{{ .Tag }}/CHANGELOG.md#{{ replace .Version "." "" }}) for what changed.
+
+    Install: `go install github.com/voidrab/gopdfrab/cmd/gopdfrab@{{ .Tag }}`, download an archive below, `brew install --cask voidrab/tap/gopdfrab`, `scoop bucket add voidrab https://github.com/voidrab/scoop-bucket; scoop install gopdfrab`, `docker run --rm -v "$PWD:/work" ghcr.io/voidrab/gopdfrab:{{ .Version }} verify /work`, or `npm install gopdfrab` for the WebAssembly build.
+
+# Homebrew (macOS). Needs the voidrab/homebrew-tap repository and a token
+# that can push to it; without the token the cask is built but not pushed.
+homebrew_casks:
+  - name: gopdfrab
+    ids: [gopdfrab]
+    repository:
+      owner: voidrab
+      name: homebrew-tap
+      token: '{{ envOrDefault "HOMEBREW_TAP_GITHUB_TOKEN" "" }}'
+    skip_upload: '{{ if eq (envOrDefault "HOMEBREW_TAP_GITHUB_TOKEN" "") "" }}true{{ end }}'
+    homepage: https://gopdfrab.voidrab.com
+    description: Verify and convert PDF/A documents (PDF/A-1b, PDF/A-2b)
+    license: AGPL-3.0-only
+    commit_author:
+      name: gopdfrab-release-bot
+      email: noreply@voidrab.com
+    # The binary is not notarised; drop the quarantine flag so macOS runs
+    # it. A custom block, because hooks.post.install is deprecated and its
+    # replacement, install_steps, writes a postflight_steps stanza.
+    custom_block: |
+      postflight do
+        if OS.mac?
+          system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/gopdfrab"]
+        end
+      end
+
+# Scoop (Windows). Needs the voidrab/scoop-bucket repository and a token that
+# can push to it; without the token the manifest is built but not pushed.
+scoops:
+  - name: gopdfrab
+    ids: [gopdfrab]
+    repository:
+      owner: voidrab
+      name: scoop-bucket
+      token: '{{ envOrDefault "SCOOP_BUCKET_GITHUB_TOKEN" "" }}'
+    skip_upload: '{{ if eq (envOrDefault "SCOOP_BUCKET_GITHUB_TOKEN" "") "" }}true{{ end }}'
+    homepage: https://gopdfrab.voidrab.com
+    description: Verify and convert PDF/A documents (PDF/A-1b, PDF/A-2b)
+    license: AGPL-3.0-only
+    commit_author:
+      name: gopdfrab-release-bot
+      email: noreply@voidrab.com
+
+# Container image on GitHub Container Registry, built from the release
+# binaries. GITHUB_TOKEN is enough to push it.
+dockers_v2:
+  - id: gopdfrab
+    ids: [gopdfrab]
+    dockerfile: packaging/docker/Dockerfile
+    images:
+      - ghcr.io/voidrab/gopdfrab
+    tags:
+      - "{{ .Version }}"
+      - "v{{ .Major }}"
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    labels:
+      org.opencontainers.image.title: gopdfrab
+      org.opencontainers.image.description: Verify and convert PDF/A documents
+      org.opencontainers.image.source: https://github.com/voidrab/gopdfrab
+      org.opencontainers.image.url: https://gopdfrab.voidrab.com
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.licenses: AGPL-3.0-only

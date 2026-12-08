@@ -1,0 +1,97 @@
+# Releasing
+
+A release is a version tag. Pushing it runs `.github/workflows/release.yml`,
+which publishes every channel at once:
+
+| Channel | Built by | Published when |
+| --- | --- | --- |
+| GitHub release: archives for Linux, macOS and Windows (amd64, arm64), `checksums.txt` | GoReleaser | always |
+| `ghcr.io/voidrab/gopdfrab` container image (linux/amd64, linux/arm64) | GoReleaser | always |
+| Homebrew cask in `voidrab/homebrew-tap` | GoReleaser | `HOMEBREW_TAP_GITHUB_TOKEN` is set |
+| Scoop manifest in `voidrab/scoop-bucket` | GoReleaser | `SCOOP_BUCKET_GITHUB_TOKEN` is set |
+| `gopdfrab` on npm (`npm/`) | `npm run build` | `NPM_TOKEN` is set |
+| GitHub Action copied to `voidrab/pdfa-action`, tagged `vX.Y.Z` and `vX` | the `action` job | `ACTION_REPO_TOKEN` is set, and the tag is not a pre-release |
+
+A channel without its secret is still built, so the release shows that it
+works; the job log says it was skipped. `.github/workflows/packaging.yml`
+builds all of them on every pull request that touches them, without
+publishing.
+
+## Cutting a release
+
+1. Move the `[Unreleased]` entries in `CHANGELOG.md` under a new version
+   heading with today's date, and merge that to `main`.
+2. Tag the merge commit and push the tag:
+
+   ```bash
+   git tag -a v1.8.0 -m "gopdfrab 1.8.0"
+   git push origin v1.8.0
+   ```
+
+3. Watch the Release workflow. When it is green, the release page lists the
+   archives, and `go install github.com/voidrab/gopdfrab/cmd/gopdfrab@v1.8.0`,
+   `gopdfrab version` prints `v1.8.0`.
+
+A tag with a hyphen (`v1.9.0-rc.1`) is a pre-release: GoReleaser marks the
+GitHub release as one, the image gets no `latest` tag, npm publishes it under
+the `next` dist-tag, and the Marketplace copy of the action is left alone.
+
+The CLI takes its version from the build info, which Go stamps from the tag
+when the tree is clean. That is why `dist/` is gitignored: a stray file in the
+tree would make the version `v1.8.0+dirty`.
+
+To try the configuration locally without publishing anything:
+
+```bash
+goreleaser check
+goreleaser release --snapshot --clean --skip=docker
+(cd npm && npm run build && npm test)
+```
+
+## One-time setup
+
+Each channel needs a little setup before its first release. Until it is done,
+that channel is skipped and the rest still publish.
+
+**Container image.** After the first release, open the `gopdfrab` package
+under the voidrab organisation's Packages, set its visibility to public, and
+link it to this repository if it is not linked already. Packages that GitHub
+Actions creates start out private.
+
+**Homebrew.** Create the public repository `voidrab/homebrew-tap` with a
+README. Create a fine-grained personal access token with *Contents: read and
+write* on that repository only, and store it in this repository's Actions
+secrets as `HOMEBREW_TAP_GITHUB_TOKEN`. Users then run
+`brew install --cask voidrab/tap/gopdfrab`.
+
+**Scoop.** The same with the public repository `voidrab/scoop-bucket` and the
+secret `SCOOP_BUCKET_GITHUB_TOKEN`. One token with access to both
+repositories can serve as both secrets.
+
+**npm.** Create an npm account (with two-factor authentication) that will
+own the `gopdfrab` package, create a granular access token that can publish
+packages, and store it as `NPM_TOKEN`. Publishing uses `--provenance`, so the
+npm page links each version to the workflow run that built it. Once the first
+version is published, you can switch to npm's trusted publishing for this
+workflow and delete the token.
+
+**Marketplace action.** The Marketplace lists only an action whose metadata
+is at the root of its repository, in a repository without workflow files. So
+the action lives in `action/` here and the release copies it to
+`voidrab/pdfa-action`:
+
+1. Create the public repository `voidrab/pdfa-action` with a README.
+2. Create a fine-grained token with *Contents: read and write* on it and
+   store it as `ACTION_REPO_TOKEN`.
+3. After the first release has filled the repository, open its release on
+   GitHub, edit it, tick *Publish this Action to the GitHub Marketplace*, and
+   accept the Marketplace agreement. Later releases are created by the
+   workflow.
+
+Users can already refer to the action here, before any of that, as
+`voidrab/gopdfrab/action@vX.Y.Z`.
+
+## Not automated yet
+
+winget and the AUR are not wired up. GoReleaser has `winget` and `aurs`
+sections for them when they are wanted.

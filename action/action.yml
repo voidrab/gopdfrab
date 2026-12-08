@@ -1,0 +1,74 @@
+name: PDF/A check (gopdfrab)
+description: Verify PDF files against PDF/A-1b or PDF/A-2b in CI, with annotations and a job summary.
+author: voidrab
+branding:
+  icon: file-text
+  color: red
+
+inputs:
+  paths:
+    description: Files or directories to verify, one per line. Directories are searched recursively for PDFs.
+    required: false
+    default: .
+  profile:
+    description: Conformance profile, pdfa1b, legacy1b, pdfa2b or pdf.
+    required: false
+    default: pdfa1b
+  version:
+    description: gopdfrab version, such as 1.8.0, or latest. Pin it for reproducible builds.
+    required: false
+    default: latest
+  fail-on:
+    description: When to fail the step. invalid (a file does not conform, or cannot be read), error (only a file that cannot be read), or never.
+    required: false
+    default: invalid
+  annotate:
+    description: Add an annotation for each file that fails.
+    required: false
+    default: "true"
+  summary:
+    description: Write a report to the job summary.
+    required: false
+    default: "true"
+  token:
+    description: Token for looking up the latest release; the default is enough.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  result:
+    description: pass, fail or error -- the worst outcome over all files.
+    value: ${{ steps.verify.outputs.result }}
+  passed:
+    description: Number of conformant files.
+    value: ${{ steps.verify.outputs.passed }}
+  failed:
+    description: Number of non-conformant files.
+    value: ${{ steps.verify.outputs.failed }}
+  errored:
+    description: Number of files that could not be read.
+    value: ${{ steps.verify.outputs.errored }}
+  report:
+    description: Path of the full text report.
+    value: ${{ steps.verify.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install gopdfrab
+      shell: bash
+      env:
+        GOPDFRAB_VERSION: ${{ inputs.version }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: bash "$GITHUB_ACTION_PATH/install.sh"
+
+    - name: Verify PDF/A
+      id: verify
+      shell: bash
+      env:
+        INPUT_PATHS: ${{ inputs.paths }}
+        INPUT_PROFILE: ${{ inputs.profile }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_ANNOTATE: ${{ inputs.annotate }}
+        INPUT_SUMMARY: ${{ inputs.summary }}
+      run: bash "$GITHUB_ACTION_PATH/verify.sh"
