@@ -20,6 +20,15 @@ Everything under `internal/` may change in any release.
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-08
+
+### Fixed
+
+- The 1.8.0 release did not publish the Homebrew cask, the Scoop manifest or
+  the Marketplace copy of the GitHub Action: the release configuration used a
+  template function that GoReleaser does not offer for repository tokens.
+  1.8.1 publishes all three. The library and the CLI are unchanged.
+
 ## [1.8.0] - 2026-12-08
 
 ### Added
