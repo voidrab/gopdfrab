@@ -32,7 +32,6 @@ Install it with Go, or take a ready-made binary:
 | Homebrew (macOS)     | `brew install --cask voidrab/tap/gopdfrab`                                                    |
 | Scoop (Windows)      | `scoop bucket add voidrab https://github.com/voidrab/scoop-bucket` then `scoop install gopdfrab` |
 | Docker               | `docker run --rm -v "$PWD:/work" ghcr.io/voidrab/gopdfrab verify /work`                       |
-| Node.js              | `npx gopdfrab verify report.pdf` (the WebAssembly build; see [WebAssembly](#webassembly))      |
 
 ```bash
 go install github.com/voidrab/gopdfrab/cmd/gopdfrab@latest
@@ -388,9 +387,9 @@ and return a Promise: `gopdfrabVerify(bytes, profile?)` and, in the full module
 only, `gopdfrabConvert(bytes, profile?)`. The doc comments in `wasm/main.go`
 and `wasm/internal/jsapi` are the reference.
 
-For JavaScript, the [`gopdfrab`](https://www.npmjs.com/package/gopdfrab) npm
-package wraps both modules with a typed API for browsers and Node.js, loading
-each on first use; [`npm/`](npm/README.md) is its source:
+For JavaScript, the npm package in [`npm/`](npm/README.md) wraps both modules
+with a typed API for browsers and Node.js, loading each on first use. It is not
+on the npm registry yet; build it with `npm run build` in that directory:
 
 ```js
 import { verify, convert } from "gopdfrab";
