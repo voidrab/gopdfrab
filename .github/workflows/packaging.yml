@@ -62,7 +62,7 @@ jobs:
     - name: Run the snapshot binary and image
       run: |
         ./dist/gopdfrab_linux_amd64_v1/gopdfrab version
-        image=$(docker images --format '{{.Repository}}:{{.Tag}}' ghcr.io/voidrab/gopdfrab | grep -i snapshot | head -n1)
+        image=$(docker images --format '{{.Repository}}:{{.Tag}}' ghcr.io/voidrab/gopdfrab | grep -i 'snapshot.*-amd64$' | head -n1)
         if [ -n "$image" ]; then
           docker run --rm "$image" version
         else
