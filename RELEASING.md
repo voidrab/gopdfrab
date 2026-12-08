@@ -9,11 +9,14 @@ which publishes every channel at once:
 | `ghcr.io/voidrab/gopdfrab` container image (linux/amd64, linux/arm64) | GoReleaser | always |
 | Homebrew cask in `voidrab/homebrew-tap` | GoReleaser | `HOMEBREW_TAP_GITHUB_TOKEN` is set |
 | Scoop manifest in `voidrab/scoop-bucket` | GoReleaser | `SCOOP_BUCKET_GITHUB_TOKEN` is set |
-| `gopdfrab` on npm (`npm/`) | `npm run build` | `NPM_TOKEN` is set |
+| `gopdfrab` on npm (`npm/`) | `npm run build` | `NPM_TOKEN` is set, and GoReleaser succeeded |
 | GitHub Action copied to `voidrab/pdfa-action`, tagged `vX.Y.Z` and `vX` | the `action` job | `ACTION_REPO_TOKEN` is set, and the tag is not a pre-release |
+| Website: browser validator rebuilt, release post drafted, in a pull request on `SudoStar/gopdfrab-landing` | that repository's `release-post.yml`, started by the `site` job | `LANDING_DISPATCH_TOKEN` is set, and the tag is not a pre-release |
 
 A channel without its secret is still built, so the release shows that it
-works; the job log says it was skipped. `.github/workflows/packaging.yml`
+works; the job log says it was skipped. Re-running a failed release is safe:
+npm skips a version that is already published, and the action tags are moved
+rather than created twice. `.github/workflows/packaging.yml`
 builds all of them on every pull request that touches them, without
 publishing.
 
@@ -97,8 +100,18 @@ the action lives in `action/` here and the release copies it to
    accept the Marketplace agreement. Later releases are created by the
    workflow.
 
-Users can already refer to the action here, before any of that, as
-`voidrab/gopdfrab/action@vX.Y.Z`.
+The READMEs show `voidrab/pdfa-action@v1`, which the `vX` tag keeps on the
+newest release of that major version, so they need no edit per release. The
+copy in `voidrab/pdfa-action` gets any `voidrab/gopdfrab/action@vX.Y.Z` in its
+README rewritten to that form as well. The action also still works from this
+repository as `voidrab/gopdfrab/action@vX.Y.Z`.
+
+**Website.** The site's release-post workflow checks for a new release once a
+day anyway. To start it as soon as a release is out, create a fine-grained
+token with *Contents: read and write* on `SudoStar/gopdfrab-landing` only
+(GitHub requires that permission for a repository dispatch) and store it as
+`LANDING_DISPATCH_TOKEN`. The pull request it opens is the place to review the
+drafted post; merging it to `main` deploys the site.
 
 ## Not automated yet
 

@@ -1,6 +1,8 @@
 # Publishes a release when a version tag is pushed: the CLI archives, the
 # Homebrew cask, the Scoop manifest and the container image (GoReleaser), the
-# npm package, and a copy of the GitHub Action for the Marketplace.
+# npm package, and a copy of the GitHub Action for the Marketplace. Then it
+# tells the website about the release, which rebuilds its browser validator
+# and drafts a post in a pull request there.
 #
 # Channels whose secret is not set are built but not published, so a fresh
 # fork releases what it can. RELEASING.md lists the secrets and the one-time
@@ -27,12 +29,12 @@ jobs:
       contents: write   # the GitHub release
       packages: write   # ghcr.io/voidrab/gopdfrab
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
       with:
         fetch-depth: 0  # GoReleaser compares against the previous tag
 
     - name: Set up Go
-      uses: actions/setup-go@v5
+      uses: actions/setup-go@v6
       with:
         go-version: '1.26.4'
 
@@ -59,6 +61,9 @@ jobs:
 
   npm:
     runs-on: ubuntu-latest
+    # Only publish once the GitHub release exists: a tag whose GoReleaser run
+    # failed should not reach npm, where a version can never be reused.
+    needs: goreleaser
     permissions:
       contents: read
       id-token: write   # npm provenance
@@ -68,15 +73,15 @@ jobs:
       run:
         working-directory: npm
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
 
     - name: Set up Go
-      uses: actions/setup-go@v5
+      uses: actions/setup-go@v6
       with:
         go-version: '1.26.4'
 
     - name: Set up Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v6
       with:
         node-version: '22'
         registry-url: 'https://registry.npmjs.org'
@@ -95,6 +100,13 @@ jobs:
       env:
         NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       run: |
+        # A re-run of the workflow must not fail on a version that is
+        # already up; npm refuses to publish the same version twice.
+        version="${GITHUB_REF_NAME#v}"
+        if npm view "gopdfrab@$version" version >/dev/null 2>&1; then
+          echo "::notice title=npm::gopdfrab@$version is already published."
+          exit 0
+        fi
         # A pre-release (v1.9.0-rc.1) goes to the "next" dist-tag, so
         # `npm install gopdfrab` keeps installing the latest stable release.
         case "$GITHUB_REF_NAME" in
@@ -117,7 +129,7 @@ jobs:
     env:
       ACTION_REPO_TOKEN: ${{ secrets.ACTION_REPO_TOKEN }}
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
       if: env.ACTION_REPO_TOKEN != ''
 
     - name: Publish to voidrab/pdfa-action
@@ -132,6 +144,9 @@ jobs:
         find mirror -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
         cp -R action/. mirror/
         cp LICENSE mirror/LICENSE
+        # The README here tells people to use voidrab/gopdfrab/action@vX.Y.Z;
+        # the copy is what the Marketplace shows, so point it at itself.
+        sed -i -E "s#voidrab/gopdfrab/action@v[0-9][0-9.]*#voidrab/pdfa-action@${major}#g" mirror/README.md
         cd mirror
         git config user.name "gopdfrab-release-bot"
         git config user.email "noreply@voidrab.com"
@@ -149,3 +164,29 @@ jobs:
     - name: Skip publishing
       if: env.ACTION_REPO_TOKEN == ''
       run: echo "::notice title=action::ACTION_REPO_TOKEN is not set; voidrab/pdfa-action was not updated. Use voidrab/gopdfrab/action@${GITHUB_REF_NAME} meanwhile."
+
+  site:
+    # Starts the website's release-post workflow (SudoStar/gopdfrab-landing,
+    # .github/workflows/release-post.yml) for this version, instead of leaving
+    # it to that workflow's daily check. It rebuilds the browser validator from
+    # this tag and opens a pull request there. Pre-releases are left out: the
+    # site only runs stable releases.
+    runs-on: ubuntu-latest
+    needs: goreleaser   # the site builds from this release
+    permissions: {}
+    env:
+      LANDING_DISPATCH_TOKEN: ${{ secrets.LANDING_DISPATCH_TOKEN }}
+    steps:
+    - name: Notify the website
+      if: env.LANDING_DISPATCH_TOKEN != '' && !contains(github.ref_name, '-')
+      env:
+        GH_TOKEN: ${{ secrets.LANDING_DISPATCH_TOKEN }}
+      run: |
+        set -euo pipefail
+        gh api repos/SudoStar/gopdfrab-landing/dispatches \
+          -f event_type=gopdfrab-release \
+          -f "client_payload[version]=${GITHUB_REF_NAME#v}"
+
+    - name: Skip notifying
+      if: env.LANDING_DISPATCH_TOKEN == '' || contains(github.ref_name, '-')
+      run: echo "::notice title=site::The website was not notified (pre-release, or LANDING_DISPATCH_TOKEN is not set). Its release-post workflow checks for new releases daily."

@@ -20,6 +20,14 @@ Everything under `internal/` may change in any release.
 
 ## [Unreleased]
 
+### Changed
+
+- A release now tells the website, which rebuilds its browser validator and
+  drafts the release post in a pull request, instead of waiting for the site's
+  daily check. npm publishes only after the GitHub release exists, and a
+  re-run skips a version that is already on npm. The READMEs point at
+  `voidrab/pdfa-action@v1`, so they no longer go stale with each release.
+
 ## [1.8.1] - 2026-12-08
 
 ### Fixed
