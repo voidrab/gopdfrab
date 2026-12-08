@@ -28,6 +28,9 @@ Everything under `internal/` may change in any release.
   the Marketplace copy of the GitHub Action: the release configuration used a
   template function that GoReleaser does not offer for repository tokens.
   1.8.1 publishes all three. The library and the CLI are unchanged.
+- The GitHub Action failed on Windows runners once a release had archives:
+  `sha256sum` escapes a path with backslashes, so every checksum looked
+  wrong. It now hashes the archive from standard input.
 
 ## [1.8.0] - 2026-12-08
 
