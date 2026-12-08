@@ -31,6 +31,15 @@ publishing.
 3. Watch the Release workflow. When it is green, the release page lists the
    archives, and `go install github.com/voidrab/gopdfrab/cmd/gopdfrab@v1.8.0`,
    `gopdfrab version` prints `v1.8.0`.
+4. Within a day, the landing page's *Release post* workflow opens a pull
+   request in `SudoStar/gopdfrab-landing` with the browser validator rebuilt
+   from the release and, for a new minor version, a blog post drafted from
+   the changelog. Rewrite the post and merge it.
+
+Push the tag with git rather than publishing a release on GitHub's web page:
+the workflow writes the release itself, with GitHub's generated notes (the
+merged pull requests since the last release). A release created on the web
+first keeps the notes it was created with.
 
 A tag with a hyphen (`v1.9.0-rc.1`) is a pre-release: GoReleaser marks the
 GitHub release as one, the image gets no `latest` tag, npm publishes it under
