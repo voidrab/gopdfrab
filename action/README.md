@@ -3,8 +3,8 @@
 A GitHub Action that verifies PDF files against PDF/A-1b or PDF/A-2b with
 [gopdfrab](https://gopdfrab.voidrab.com). It annotates each file that does not
 conform, writes a report to the job summary, and fails the step when you want
-it to. It needs no Java: the checker is a single static binary that passes the
-full Isartor and veraPDF PDF/A-1b conformance suites.
+it to. The checker is a single static binary that passes the full Isartor and
+veraPDF PDF/A-1b conformance suites.
 
 Use it to keep generated documents archivable: invoices, reports, statements,
 anything a build produces as PDF and someone must keep for years.

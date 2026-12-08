@@ -1,5 +1,5 @@
 name: PDF/A check (gopdfrab)
-description: Verify PDF files against PDF/A-1b or PDF/A-2b in CI, with annotations and a job summary. No Java needed.
+description: Verify PDF files against PDF/A-1b or PDF/A-2b in CI, with annotations and a job summary.
 author: voidrab
 branding:
   icon: file-text
