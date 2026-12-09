@@ -20,6 +20,15 @@ Everything under `internal/` may change in any release.
 
 ## [Unreleased]
 
+### Added
+
+- PDF/A-3b plumbing: the `A3B` level and `PDFA3B` profile (also in
+  `gopdfrab/verify`, and `--profile pdfa3b`), and three checks for the
+  PDF/A-3 embedded-file rules, `EmbeddedFileMIMEType`,
+  `EmbeddedFileAFRelationship` and `EmbeddedFileNotAssociated`.
+  `EmbeddedFileNotPDFA` is now a PDF/A-2b rule only. Reporting and repairing
+  the new rules is still to come.
+
 ### Changed
 
 - A release now tells the website, which rebuilds its browser validator and

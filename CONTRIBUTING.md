@@ -111,7 +111,7 @@ not cover — false positives, conversion fidelity, or performance.
 ## Adding a check
 
 This is the easiest place to contribute code, and it is mostly a data change.
-There are 159 checks in 11 groups. Adding one means touching two or three files.
+There are 207 checks in 11 groups. Adding one means touching two or three files.
 
 Here is `Structure.OptionalContent` (PDF/A-1 clause 6.1.13, "no optional
 content"), followed end to end.
