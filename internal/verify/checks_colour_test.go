@@ -117,6 +117,37 @@ func TestValidateColourSpaceUsage(t *testing.T) {
 	}
 }
 
+// TestColourSpaceUsageExemptions covers the images 6.2.4.3 does not judge: an
+// image's soft mask and a file specification's thumbnail.
+func TestColourSpaceUsageExemptions(t *testing.T) {
+	image := func(cs string) pdf.PDFDict {
+		img := pdf.NewPDFDict()
+		img.Entries.Set("Subtype", pdf.PDFName{Value: "Image"})
+		img.Entries.Set("ColorSpace", pdf.PDFName{Value: cs})
+		return img
+	}
+	mask, thumb, plain := image("DeviceGray"), image("DeviceRGB"), image("DeviceGray")
+	parent := image("DeviceCMYK")
+	parent.Entries.Set("SMask", mask)
+	spec := pdf.NewPDFDict()
+	spec.Entries.Set("EF", pdf.NewPDFDict())
+	spec.Entries.Set("Thumb", thumb)
+	other := pdf.NewPDFDict()
+	other.Entries.Set("Thumb", plain)
+	notImage := pdf.NewPDFDict()
+	notImage.Entries.Set("SMask", plain)
+
+	ctx := &ValidationContext{Spec: a1bSpec}
+	for _, d := range []pdf.PDFDict{parent, mask, spec, thumb, other, notImage, plain} {
+		validateColourSpaceUsage(d, ctx)
+	}
+	// Reported: the parent (CMYK), and the plain gray image that only an
+	// ordinary dictionary's Thumb or a non-image's SMask points to.
+	if len(ctx.errs) != 2 {
+		t.Errorf("got %d reports, want 2 (the soft mask and the thumbnail are exempt): %v", len(ctx.errs), ctx.errs)
+	}
+}
+
 func TestValidateColourSpaceArray(t *testing.T) {
 	// Too few elements -> no-op.
 	ctx := &ValidationContext{Spec: a1bSpec}

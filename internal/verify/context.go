@@ -43,6 +43,10 @@ type ValidationContext struct {
 	// uncoveredDeviceColour is set once a device colour space no output
 	// intent covers has been reported.
 	uncoveredDeviceColour bool
+	// colourExempt holds, by identity, the image dictionaries whose colour
+	// space 6.2.4.3 does not judge: soft masks and file specification
+	// thumbnails. See exemptImageColour.
+	colourExempt map[pdf.Dict]bool
 	// transparency is the 6.2.10 transparency analysis, kept for the whole
 	// document so content that several pages draw is scanned once.
 	transparency *transparencyScan
