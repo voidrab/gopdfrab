@@ -102,6 +102,18 @@ var (
 	}
 )
 
+// VeraPDF3B is the PDF/A-3b test corpus, checked with the PDFA3B profile. It
+// joins All once the PDF/A-3 6.8 embedded-file rules are implemented; until
+// then its fail files would not be reported.
+var VeraPDF3B = Corpus{
+	Name:    "veraPDF-3b",
+	Dir:     "tests/veraPDF/PDF_A-3b",
+	Profile: pdf.PDFA3B,
+	Default: pdf.PDFA3B,
+	Flavour: "3b",
+	Naming:  VeraPDFNames,
+}
+
 // All lists every committed corpus.
 var All = []Corpus{Isartor1B, VeraPDF1B, VeraPDF2B}
 
