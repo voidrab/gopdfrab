@@ -35,6 +35,14 @@ func validateAgainstSchema(v pdf.PDFDict, typeName string, ctx *ValidationContex
 			continue
 		}
 
+		if kd.Name == "AFRelationship" && ctx.Spec.AssociatedFiles {
+			// ISO 19005-3 6.8 test 3 requires the entry of the file
+			// specification of an embedded file, and veraPDF accepts any
+			// name: the /Undefined of its pass files is not in the model's
+			// enumeration. The level's own check speaks for the key.
+			continue
+		}
+
 		val, present := v.Entries.Lookup(kd.Name)
 
 		required := kd.Required

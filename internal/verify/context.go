@@ -131,6 +131,14 @@ type ValidationContext struct {
 	// embeddedFiles judges the run's embedded files; nil until the first.
 	embeddedFiles *EmbeddedFileJudge
 
+	// embeddedSpecs holds, by identity, the file specifications of embedded
+	// files the walk has judged under ISO 19005-3 6.8, awaiting the same in
+	// the order it met them, and associated the file specifications
+	// the AF arrays it has met hold. See unassociatedFilesRule.
+	embeddedSpecs map[pdf.Dict]bool
+	awaiting      []pdf.PDFDict
+	associated    map[pdf.Dict]bool
+
 	// Spec is the conformance level's rules the checks apply. A check that
 	// reads it on a context without one panics: a nil Spec has no rules to
 	// fall back on, and guessing PDF/A-1b's would hide a missing one.

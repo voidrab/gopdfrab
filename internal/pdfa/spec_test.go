@@ -297,8 +297,15 @@ func TestA3BIsA2BWithItsOwnIdentity(t *testing.T) {
 	if a3.Limits != a2.Limits || a3.ModelVersion != a2.ModelVersion || !a3.EmbeddedFiles {
 		t.Errorf("A3B differs from A2B in more than its identity: %+v", a3)
 	}
-	// Level, part and XMPPart are the only fields that differ.
+	if a2.EmbeddedFilesPDFA == a3.EmbeddedFilesPDFA || a2.AssociatedFiles == a3.AssociatedFiles ||
+		!a2.EmbeddedFilesPDFA || !a3.AssociatedFiles {
+		t.Errorf("embedded file rules: A2B PDFA %v associated %v, A3B PDFA %v associated %v",
+			a2.EmbeddedFilesPDFA, a2.AssociatedFiles, a3.EmbeddedFilesPDFA, a3.AssociatedFiles)
+	}
+	// Level, part, XMPPart and the embedded file rules are the only fields
+	// that differ.
 	a3.Level, a3.Part, a3.XMPPart = a2.Level, a2.Part, a2.XMPPart
+	a3.EmbeddedFilesPDFA, a3.AssociatedFiles = a2.EmbeddedFilesPDFA, a2.AssociatedFiles
 	if !reflect.DeepEqual(a2, a3) {
 		t.Errorf("A3B spec drifted from A2B: %+v vs %+v", a3, a2)
 	}
