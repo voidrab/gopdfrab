@@ -18,6 +18,8 @@ to PDF/A or [check one](https://gopdfrab.voidrab.com/validate), without uploadin
   conformance suites
 - PDF/A-2b verification and conversion, passing the veraPDF PDF/A-2b suite
 - PDF/A-3b verification and conversion, passing the veraPDF PDF/A-3b suite
+- ZUGFeRD and Factur-X electronic invoices: read the embedded invoice, verify
+  the container, and make a PDF/A-3b invoice from any PDF and its CII XML
 - PDF structural verification and repair against the Arlington object model
 - Decryption of encrypted PDFs (RC4 40/128, AES-128, AES-256)
 - Page rendering, text with its position, and links, for viewers
@@ -50,7 +52,7 @@ gopdfrab convert --profile pdfa2b in.pdf  # or towards PDF/A-2b
 gopdfrab convert --dpi 300 in.pdf         # tune the raster fallback
 ```
 
-Subcommands are `verify`, `convert`, `version` and `help`. Exit codes are `0`
+Subcommands are `verify`, `convert`, `invoice`, `version` and `help`. Exit codes are `0`
 conformant, `1` non-conformant, `2` error. `verify` walks directories
 recursively and prints a layout scripts can parse:
 
@@ -210,7 +212,8 @@ for _, pf := range cr.Fidelity {
 Every entry point has a `…Context` counterpart taking a `context.Context` and
 an `Options` value (`VerifyContext`, `VerifyBytesContext`, `VerifyAllContext`,
 `ConvertContext`, `ConvertBytesContext`, `ConvertAllContext`,
-`ConvertEachContext`); the zero `Options` is the default.
+`ConvertEachContext`, `VerifyInvoiceContext`, `VerifyInvoiceBytesContext`,
+`ConvertInvoiceContext`, `ConvertInvoiceBytesContext`); the zero `Options` is the default.
 
 ```go
 cr, err := gopdfrab.ConvertContext(ctx, path, gopdfrab.PDFA1B, gopdfrab.Options{
@@ -318,6 +321,66 @@ err := gopdfrab.PreloadFonts() // optional: load them all now
 
 A page rendered while a font cannot be loaded leaves out the glyphs it would
 draw; a conversion loads every font first and fails if one cannot be loaded.
+
+### Electronic invoices: ZUGFeRD and Factur-X
+
+A ZUGFeRD or Factur-X invoice is a PDF/A-3 document that carries a
+machine-readable copy of itself: UN/CEFACT Cross Industry Invoice (CII) XML,
+embedded under a fixed name and declared in the XMP metadata. ZUGFeRD 2.1
+and later are the same format as Factur-X; ZUGFeRD 1.0 and 2.0 are read too.
+
+```go
+inv, err := doc.Invoice() // ErrNoInvoice when there is none
+fmt.Println(inv.FileName, inv.Flavor, inv.Profile, inv.ID) // factur-x.xml, Factur-X / ZUGFeRD 2.1+, EN 16931, INV-1
+os.WriteFile("invoice.xml", inv.XML, 0o644)
+
+res, err := gopdfrab.VerifyInvoice(path) // or VerifyInvoiceBytes, doc.VerifyInvoice
+fmt.Println(res.Valid, res.PDFA.Valid)   // conformant invoice; PDF/A-3b alone
+for _, iss := range res.Issues {
+    fmt.Println(iss.Severity, iss.Code, iss.Message) // e.g. error xmp-file-name ...
+}
+
+cr, err := gopdfrab.ConvertInvoice(path, gopdfrab.Invoice{XML: xml}) // or ConvertInvoiceBytes, doc.ConvertInvoice
+```
+
+`ConvertInvoice` converts the PDF to PDF/A-3b and embeds the XML, replacing
+any invoice the document already carries. What the specifications fix, it
+takes from the XML's guideline: the profile, the file name (`factur-x.xml`,
+or `xrechnung.xml` for XRECHNUNG), the `AFRelationship` (`Alternative`, but
+`Data` for MINIMUM and BASIC WL, which are not invoices in law) and the four
+XMP properties with their extension schema. Any field set in `Invoice`
+overrides that default, and one that contradicts the XML or the format is
+refused with an error matching `ErrInvalidInvoice`. The rest of the
+document's XMP is kept.
+
+`VerifyInvoice` judges the document against PDF/A-3b (`res.PDFA`) and the
+container rules, each finding an `InvoiceIssue` with a stable `Code`:
+
+| Code | Rule |
+| --- | --- |
+| `no-invoice`, `several-invoices` | one embedded file is named as an invoice |
+| `not-associated`, `relationship`, `relationship-profile` | it is in the catalog's `AF` array, with `AFRelationship` Data, Source or Alternative, as fits its profile |
+| `mime-type`, `file-name`, `flavor-mismatch` | it is `text/xml`, named as its generation names it |
+| `xml-malformed`, `xml-root`, `guideline`, `invoice-unreadable` | it is CII XML whose guideline names a profile |
+| `pdfa-part`, `xmp-missing`, `xmp-undeclared`, `xmp-flavor`, `xmp-malformed` | the XMP claims PDF/A-3 and declares the invoice properties |
+| `xmp-document-type`, `xmp-file-name`, `xmp-version`, `xmp-conformance-level` | the properties agree with the embedded file |
+
+An `InvoiceWarning` departs from a recommendation, or from a German rule;
+only an `InvoiceError` makes `Valid` false. Neither function judges the
+invoice's content: its sums and the EN 16931 and XRechnung business rules take
+a Schematron validator such as Mustang or the KoSIT validator.
+
+From the command line:
+
+```bash
+gopdfrab invoice verify invoices/                  # PASS/FAIL per file, invoice and PDF/A-3b issues
+gopdfrab invoice extract -o invoice.xml in.pdf     # write out the embedded XML (-o - for stdout)
+gopdfrab invoice embed in.pdf invoice.xml out.pdf  # make a PDF/A-3b invoice
+```
+
+`invoice embed` takes `convert`'s `--dpi`, `--max-iterations`, `--json` and
+`--detail`, and `--profile`, `--relationship` and `--name` to set what the
+XML does not decide. Every `invoice` subcommand takes `--password`.
 
 ## Profiles and checks
 

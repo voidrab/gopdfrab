@@ -22,6 +22,20 @@ Everything under `internal/` may change in any release.
 
 ### Added
 
+- ZUGFeRD and Factur-X electronic invoices. `Document.Invoice` reads the
+  embedded invoice out of a PDF; `VerifyInvoice` (with `Context`, `Bytes`
+  and `BytesContext` forms, also in `gopdfrab/verify`) judges a document
+  against PDF/A-3b and the invoice container rules: embedded file name,
+  MIME type, `AFRelationship`, association, XML root and guideline, and the
+  XMP properties with their extension schema. Each finding is an
+  `InvoiceIssue` with a stable code. `ConvertInvoice` turns any PDF and a CII
+  invoice into a PDF/A-3b invoice, filling the file name, relationship and
+  metadata from the XML's guideline. ZUGFeRD 1.0, 2.0 and Factur-X /
+  ZUGFeRD 2.1 and later (with the XRECHNUNG profile) are read; new invoices
+  are written in the generation of their XML. The CLI's `invoice` command
+  verifies, extracts and embeds. The invoice's content is not checked
+  against the EN 16931 business rules.
+
 - PDF/A-3b verification and conversion: the `A3B` level and `PDFA3B` profile
   (also in `gopdfrab/verify`, and `--profile pdfa3b`), passing the veraPDF
   PDF/A-3b suite. Three checks enforce the PDF/A-3 embedded-file rules,
