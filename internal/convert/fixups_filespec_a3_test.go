@@ -2,6 +2,7 @@ package convert
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 
@@ -261,5 +262,31 @@ func TestConvertA3BKeepsEmbeddedFiles(t *testing.T) {
 	}
 	if af, _ := root.Entries.Get("AF").(pdf.PDFArray); reports[st.EmbeddedFileNotAssociated] && len(af) != 1 {
 		t.Errorf("catalog AF = %v", af)
+	}
+}
+
+// TestConvertA3BRepairsAFRelationship converts the veraPDF files whose
+// AFRelationship is missing or not one the model knows. Both are repaired to
+// Unspecified, and neither page is rasterized for it.
+func TestConvertA3BRepairsAFRelationship(t *testing.T) {
+	for _, name := range []string{"6-8-t01-fail-a", "6-8-t02-pass-g"} {
+		t.Run(name, func(t *testing.T) {
+			data, err := os.ReadFile("../../tests/veraPDF/PDF_A-3b/6.8 Embedded files/veraPDF test suite " + name + ".pdf")
+			if err != nil {
+				t.Skip("corpus file not present")
+			}
+			cr, err := ConvertBytes(data, pdf.PDFA3B, Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer cr.Close()
+			out := mustOutput(t, cr)
+			if !cr.Result.Valid || len(cr.RasterizedPages) != 0 {
+				t.Errorf("valid = %v, rasterized = %v, issues = %v", cr.Result.Valid, cr.RasterizedPages, cr.Result.Issues)
+			}
+			if !bytes.Contains(out, []byte("/AFRelationship /Unspecified")) {
+				t.Error("AFRelationship /Unspecified not in the output")
+			}
+		})
 	}
 }

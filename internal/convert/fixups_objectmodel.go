@@ -703,6 +703,9 @@ func (m *objModel) namedKeyDef(typeName, key string) *arlington.KeyDef {
 var requiredDefaults = map[[2]string]pdf.PDFValue{
 	{"AnnotTrapNetwork", "AS"}:    pdf.PDFName{Value: "Off"},
 	{"XObjectFormTrapNet", "PCM"}: pdf.PDFName{Value: "DeviceCMYK"},
+	// The role of a file the document does not describe: PDF/A-3 requires the
+	// key whatever the file is.
+	{"AFFileSpecification", "AFRelationship"}: pdf.PDFName{Value: "Unspecified"},
 }
 
 // synthesizedValue returns the single value the schema permits for kd on d, if one exists:
@@ -971,6 +974,12 @@ func repairDisallowedValue(d pdf.PDFDict, key string, kd *arlington.KeyDef) bool
 				d.Entries.Set(key, nv)
 				return true
 			}
+		}
+		if key == "AFRelationship" {
+			// A required key, so it cannot be dropped; a role the model does
+			// not know is read as none given.
+			d.Entries.Set(key, pdf.PDFName{Value: "Unspecified"})
+			return true
 		}
 		violated = true
 	}
