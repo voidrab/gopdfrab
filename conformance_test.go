@@ -26,6 +26,17 @@ func TestConformanceCorpora(t *testing.T) {
 	}
 }
 
+// TestConformanceCorpusVeraPDF3B holds the PDF/A-3b corpus to the same
+// standard while it is outside corpustest.All, which the convert suites over
+// All keep it out of until the converter handles Part 3.
+func TestConformanceCorpusVeraPDF3B(t *testing.T) {
+	c := corpustest.VeraPDF3B
+	if !c.Present() {
+		t.Skipf("%s not present", c.Dir)
+	}
+	runConformanceCorpus(t, c)
+}
+
 func runConformanceCorpus(t *testing.T, c corpustest.Corpus) {
 	level := c.Level()
 	var (
