@@ -130,7 +130,7 @@ const plainPDF = "%PDF-1.4\n" +
 // TestProfileLookup verifies that the facade's profile lookup finds each
 // ready-made profile under its name and the package variable holding it.
 func TestProfileLookup(t *testing.T) {
-	want := []*Profile{PDFA1B, Legacy1B, PDFA2B, PDF}
+	want := []*Profile{PDFA1B, Legacy1B, PDFA2B, PDFA3B, PDF}
 	for i, p := range Profiles() {
 		if p != want[i] {
 			t.Errorf("Profiles()[%d] = %v, want %v", i, p, want[i])
@@ -410,7 +410,7 @@ func a1bFixtures(wantFail bool) []string {
 func TestUnsupportedLevelIsAnError(t *testing.T) {
 	data := []byte(plainPDF)
 	for name, p := range map[string]*Profile{
-		"unknown level": NewProfile("A-3b").AddCheck(AllChecks()...),
+		"unknown level": NewProfile("A-9z").AddCheck(AllChecks()...),
 		"zero value":    {},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -458,6 +458,7 @@ func TestConvertPDFA2BWritesPDF17(t *testing.T) {
 		header  string
 	}{
 		{PDFA2B, "%PDF-1.7\n"},
+		{PDFA3B, "%PDF-1.7\n"},
 		{PDFA1B, "%PDF-1.4\n"},
 	} {
 		cr, err := Convert(pdfa2bDeviceGray, tc.profile)

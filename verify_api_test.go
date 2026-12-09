@@ -146,7 +146,8 @@ func TestVerifySharesRootTypes(t *testing.T) {
 	}
 
 	// The profiles start out shared, and the registry is the same value.
-	if PDFA1B != verify.PDFA1B || Legacy1B != verify.Legacy1B || PDF != verify.PDF {
+	if PDFA1B != verify.PDFA1B || Legacy1B != verify.Legacy1B || PDFA2B != verify.PDFA2B ||
+		PDFA3B != verify.PDFA3B || PDF != verify.PDF {
 		t.Error("the default profiles differ between gopdfrab and verify")
 	}
 	if !reflect.DeepEqual(Checks, verify.Checks) {
