@@ -15,6 +15,8 @@ const (
 	A1B LevelType = "A-1b"
 	// A2B is PDF/A-2b, ISO 19005-2 Level B.
 	A2B LevelType = "A-2b"
+	// A3B is PDF/A-3b, ISO 19005-3 Level B.
+	A3B LevelType = "A-3b"
 	// ObjectModel is a reporting-only level for the generic ISO 32000
 	// object-model checks (see ObjectModelOnly), independent of any PDF/A level.
 	ObjectModel LevelType = "ObjectModel"
@@ -53,6 +55,10 @@ var PDFA1B *Profile
 // interpretation of the spec.
 var PDFA2B *Profile
 
+// PDFA3B is the default PDF/A-3b profile, tuned like PDFA2B to veraPDF's
+// interpretation of the spec.
+var PDFA3B *Profile
+
 // Legacy1B is the strict, fully spec-literal PDF/A-1b profile: every check
 // enabled, every Form XObject checked regardless of reachability. Matches the
 // Isartor suite's interpretation, which is stricter than veraPDF's in places.
@@ -88,15 +94,21 @@ func init() {
 	PDFA2B.SkipUnreachableXObjects = true
 	PDFA2B.SkipUnusedSimpleFonts = true
 
+	PDFA3B = NewFullProfile(A3B)
+	PDFA3B.SkipUnreachableXObjects = true
+	PDFA3B.SkipUnusedSimpleFonts = true
+
 	PDFA1B.name = "pdfa1b"
 	PDFA2B.name = "pdfa2b"
+	PDFA3B.name = "pdfa3b"
 	Legacy1B.name = "legacy1b"
 	PDF.name = "pdf"
 }
 
-// Profiles returns the ready-made profiles: PDFA1B, Legacy1B, PDFA2B and PDF.
+// Profiles returns the ready-made profiles: PDFA1B, Legacy1B, PDFA2B, PDFA3B and
+// PDF.
 func Profiles() []*Profile {
-	return []*Profile{PDFA1B, Legacy1B, PDFA2B, PDF}
+	return []*Profile{PDFA1B, Legacy1B, PDFA2B, PDFA3B, PDF}
 }
 
 // ProfileByName returns the ready-made profile with the given name, as
@@ -230,7 +242,7 @@ func (p *Profile) Allows(clause string, subclause int) bool {
 }
 
 // Name returns the name of a ready-made profile: "pdfa1b", "legacy1b",
-// "pdfa2b" or "pdf". It is empty for any other profile, including one
+// "pdfa2b", "pdfa3b" or "pdf". It is empty for any other profile, including one
 // derived from a ready-made profile by Clone, Clear, AddCheck or RemoveCheck.
 func (p *Profile) Name() string { return p.name }
 

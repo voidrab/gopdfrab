@@ -9,7 +9,8 @@ type clauseRef struct {
 }
 
 // part2Clauses numbers, by check name, the checks that are rules of ISO 19005-2
-// too. The subclause is the number of the rule's test, so several checks that
+// too. ISO 19005-3 numbers its clauses exactly as Part 2 does, so the same
+// entries serve both. The subclause is the number of the rule's test, so several checks that
 // together enforce one test share its number; a check with no test of its own,
 // or one that enforces several, has subclause 0. A check missing here is no
 // rule of the Part 2 levels.
@@ -216,6 +217,10 @@ var part2Clauses = map[string]clauseRef{
 	// 6.8 Embedded files.
 	"EmbeddedFileMissingNames": {"6.8", 2, ""},
 	"EmbeddedFileNotPDFA":      {"6.8", 5, ""},
+	// Rules of PDF/A-3 only.
+	"EmbeddedFileMIMEType":       {"6.8", 1, ""},
+	"EmbeddedFileAFRelationship": {"6.8", 3, ""},
+	"EmbeddedFileNotAssociated":  {"6.8", 4, ""},
 	// 6.10 Alternate presentations and transitions.
 	"AlternatePresentations": {"6.10", 1, ""},
 	"PresentationSteps":      {"6.10", 2, ""},

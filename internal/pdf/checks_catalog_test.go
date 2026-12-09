@@ -29,7 +29,11 @@ func TestCatalog_AllChecksUnique(t *testing.T) {
 		}
 		if c.Clause() == "" {
 			// A rule of Part 2 only has no Part 1 clause, only a Part 2 one.
-			if clause, _, ok := c.ClauseIn(A2B); !ok || clause == "" {
+			clause, _, ok := c.ClauseIn(A2B)
+			if !ok {
+				clause, _, ok = c.ClauseIn(A3B)
+			}
+			if !ok || clause == "" {
 				t.Errorf("check %q has neither a Part 1 nor a Part 2 clause", c.Name())
 			}
 			continue
