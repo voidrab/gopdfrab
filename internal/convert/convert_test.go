@@ -534,10 +534,12 @@ func TestConvertIsDeterministic(t *testing.T) {
 // handler (empty user password) before conversion, so its RC4 streams are
 // re-encoded as content and the output is conformant.
 //
-// The PDF/A-2b floor is 609, the number of PDF/A-2b fail fixtures.
+// The PDF/A-2b floor is 609, the number of PDF/A-2b fail fixtures, and the
+// PDF/A-3b floor 5, the number of PDF/A-3b ones.
 var minConvertedFully = map[pdf.LevelType]int{
 	pdf.A1B: 510,
 	pdf.A2B: 609,
+	pdf.A3B: 5,
 }
 
 // expectedRasterized lists the "fail" fixtures whose conversion is meant to

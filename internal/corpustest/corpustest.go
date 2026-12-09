@@ -102,10 +102,7 @@ var (
 	}
 )
 
-// VeraPDF3B is the PDF/A-3b test corpus, checked with the PDFA3B profile. The
-// verifier reports every one of its files as veraPDF does. It joins All once
-// the PDF/A-3b converter converts its fail files, which the convert suites
-// over All require.
+// VeraPDF3B is the PDF/A-3b test corpus, checked with the PDFA3B profile.
 var VeraPDF3B = Corpus{
 	Name:    "veraPDF-3b",
 	Dir:     "tests/veraPDF/PDF_A-3b",
@@ -116,7 +113,7 @@ var VeraPDF3B = Corpus{
 }
 
 // All lists every committed corpus.
-var All = []Corpus{Isartor1B, VeraPDF1B, VeraPDF2B}
+var All = []Corpus{Isartor1B, VeraPDF1B, VeraPDF2B, VeraPDF3B}
 
 // repoRoot is the repository root, two directories above this file.
 var repoRoot = func() string {
