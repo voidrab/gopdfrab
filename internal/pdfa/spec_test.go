@@ -1,6 +1,7 @@
 package pdfa
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 
@@ -23,6 +24,9 @@ func TestForKnownLevels(t *testing.T) {
 	if s := mustFor(t, pdf.A2B); s.Level != pdf.A2B || !s.PDFA {
 		t.Errorf("A2B spec: Level %q, PDFA %v", s.Level, s.PDFA)
 	}
+	if s := mustFor(t, pdf.A3B); s.Level != pdf.A3B || !s.PDFA || s.Part != 3 {
+		t.Errorf("A3B spec: Level %q, PDFA %v, Part %d", s.Level, s.PDFA, s.Part)
+	}
 	if s := mustFor(t, pdf.ObjectModel); s.Level != pdf.ObjectModel || s.PDFA {
 		t.Errorf("ObjectModel spec: Level %q, PDFA %v", s.Level, s.PDFA)
 	}
@@ -32,7 +36,7 @@ func TestForKnownLevels(t *testing.T) {
 // verify against, so For must say so rather than hand back a permissive zero
 // Spec.
 func TestForUnknownLevels(t *testing.T) {
-	for _, level := range []pdf.LevelType{pdf.Undefined, "", "A-3b"} {
+	for _, level := range []pdf.LevelType{pdf.Undefined, "", "A-9z"} {
 		if _, ok := For(level); ok {
 			t.Errorf("For(%q) found a spec", level)
 		}
@@ -280,5 +284,22 @@ func TestNames(t *testing.T) {
 	var zero Names
 	if zero.Has("a") || len(zero.All()) != 0 {
 		t.Error("the zero Names is not empty")
+	}
+}
+
+// TestA3BIsA2BWithItsOwnIdentity verifies that PDF/A-3b has PDF/A-2b's rules
+// and differs from it only in its level, part and declared pdfaid:part.
+func TestA3BIsA2BWithItsOwnIdentity(t *testing.T) {
+	a2, a3 := mustFor(t, pdf.A2B), mustFor(t, pdf.A3B)
+	if a3.XMPPart != "3" || a3.XMPConformance != "B" {
+		t.Errorf("XMP identity = part %q conformance %q, want 3/B", a3.XMPPart, a3.XMPConformance)
+	}
+	if a3.Limits != a2.Limits || a3.ModelVersion != a2.ModelVersion || !a3.EmbeddedFiles {
+		t.Errorf("A3B differs from A2B in more than its identity: %+v", a3)
+	}
+	// Level, part and XMPPart are the only fields that differ.
+	a3.Level, a3.Part, a3.XMPPart = a2.Level, a2.Part, a2.XMPPart
+	if !reflect.DeepEqual(a2, a3) {
+		t.Errorf("A3B spec drifted from A2B: %+v vs %+v", a3, a2)
 	}
 }

@@ -135,6 +135,8 @@ func For(level pdf.LevelType) (s Spec, ok bool) {
 		return a1b, true
 	case pdf.A2B:
 		return a2b, true
+	case pdf.A3B:
+		return a3b, true
 	case pdf.ObjectModel:
 		return objectModel, true
 	}
@@ -304,6 +306,21 @@ var a2b = Spec{
 	// 6.1.2 and 6.1.3.
 	MaxPDFVersion: "1.7",
 	FileIDBytes:   true,
+}
+
+// a3b is PDF/A-3b, ISO 19005-3:2012 Level B. ISO 19005-3 repeats the rules of
+// ISO 19005-2 and only lets embedded files be of any format, so it is a2b with
+// its own identity.
+var a3b = fromA2B(pdf.A3B, 3, "3")
+
+// fromA2B returns a copy of PDF/A-2b's spec for a later part that numbers its
+// clauses and limits its content alike. The Names sets are shared, read-only.
+func fromA2B(level pdf.LevelType, part int, xmpPart string) Spec {
+	s := a2b
+	s.Level = level
+	s.Part = part
+	s.XMPPart = xmpPart
+	return s
 }
 
 // objectModel is plain PDF: the object model, and none of PDF/A's rules.
