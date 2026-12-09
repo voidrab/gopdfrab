@@ -199,9 +199,7 @@ func TestEmbeddedAssociationFixer(t *testing.T) {
 
 // TestConvertA3BKeepsEmbeddedFiles converts a document that embeds a text file
 // with no Subtype, AFRelationship or AF. The file must survive unchanged, and
-// the output must be PDF/A-3. The three entries the clause requires are
-// asserted once the verifier reports their checks, since the fixers repair only
-// what it reports.
+// the output must be PDF/A-3 with the three entries the clause requires.
 func TestConvertA3BKeepsEmbeddedFiles(t *testing.T) {
 	const payload = "plain text, not a PDF\n"
 	input := embedManyIn(t, pdfgen.PlainThreeIssue(), []byte(payload), 1)
@@ -216,6 +214,11 @@ func TestConvertA3BKeepsEmbeddedFiles(t *testing.T) {
 	st := pdf.Checks.Structure
 	if reports[st.EmbeddedFileNotPDFA] {
 		t.Error("PDF/A-3b reported EmbeddedFileNotPDFA")
+	}
+	for _, c := range []pdf.Check{st.EmbeddedFileMIMEType, st.EmbeddedFileAFRelationship, st.EmbeddedFileNotAssociated} {
+		if !reports[c] {
+			t.Errorf("input not reported for %s", c.Name())
+		}
 	}
 
 	cr, err := ConvertBytes(input, pdf.PDFA3B, Options{})
@@ -254,28 +257,39 @@ func TestConvertA3BKeepsEmbeddedFiles(t *testing.T) {
 	if data, err := pdf.DecodeStream(streams[0]); err != nil || !bytes.Equal(data, []byte(payload)) {
 		t.Errorf("embedded data = %q, %v", data, err)
 	}
-	if reports[st.EmbeddedFileMIMEType] && !validMIMEType(streams[0].Entries.Get("Subtype")) {
+	if !validMIMEType(streams[0].Entries.Get("Subtype")) {
 		t.Errorf("Subtype = %v", streams[0].Entries.Get("Subtype"))
 	}
-	if reports[st.EmbeddedFileAFRelationship] && fs.Entries.Get("AFRelationship") == nil {
+	if fs.Entries.Get("AFRelationship") == nil {
 		t.Error("AFRelationship missing")
 	}
-	if af, _ := root.Entries.Get("AF").(pdf.PDFArray); reports[st.EmbeddedFileNotAssociated] && len(af) != 1 {
+	if af, _ := root.Entries.Get("AF").(pdf.PDFArray); len(af) != 1 {
 		t.Errorf("catalog AF = %v", af)
 	}
 }
 
-// TestConvertA3BRepairsAFRelationship converts the veraPDF files whose
-// AFRelationship is missing or not one the model knows. Both are repaired to
-// Unspecified, and neither page is rasterized for it.
-func TestConvertA3BRepairsAFRelationship(t *testing.T) {
-	for _, name := range []string{"6-8-t01-fail-a", "6-8-t02-pass-g"} {
-		t.Run(name, func(t *testing.T) {
-			data, err := os.ReadFile("../../tests/veraPDF/PDF_A-3b/6.8 Embedded files/veraPDF test suite " + name + ".pdf")
+// TestConvertRepairsAFRelationship converts the PDF/A-3b corpus files whose
+// AFRelationship is missing or not a role ISO 32000 names. Under PDF/A-3b a
+// missing one is added and an unknown one kept, as veraPDF reads the rule;
+// under PDF/A-2b the object model holds the key to its enumeration, so the
+// unknown role is repaired to Unspecified.
+func TestConvertRepairsAFRelationship(t *testing.T) {
+	cases := []struct {
+		name    string
+		profile *pdf.Profile
+		want    string
+	}{
+		{"6-8-t01-fail-a", pdf.PDFA3B, "/AFRelationship /Unspecified"},
+		{"6-8-t02-pass-g", pdf.PDFA3B, "/AFRelationship /Undefined"},
+		{"6-8-t02-pass-g", pdf.PDFA2B, "/AFRelationship /Unspecified"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name+"/"+tc.profile.Name(), func(t *testing.T) {
+			data, err := os.ReadFile("../../tests/veraPDF/PDF_A-3b/6.8 Embedded files/veraPDF test suite " + tc.name + ".pdf")
 			if err != nil {
 				t.Skip("corpus file not present")
 			}
-			cr, err := ConvertBytes(data, pdf.PDFA3B, Options{})
+			cr, err := ConvertBytes(data, tc.profile, Options{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -284,8 +298,8 @@ func TestConvertA3BRepairsAFRelationship(t *testing.T) {
 			if !cr.Result.Valid || len(cr.RasterizedPages) != 0 {
 				t.Errorf("valid = %v, rasterized = %v, issues = %v", cr.Result.Valid, cr.RasterizedPages, cr.Result.Issues)
 			}
-			if !bytes.Contains(out, []byte("/AFRelationship /Unspecified")) {
-				t.Error("AFRelationship /Unspecified not in the output")
+			if !bytes.Contains(out, []byte(tc.want)) {
+				t.Errorf("%s not in the output", tc.want)
 			}
 		})
 	}
