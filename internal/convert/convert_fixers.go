@@ -168,6 +168,9 @@ var standardRepairs = repairs{
 		func(r *fixerRun) Fixer {
 			return embeddedFileFixer{ctx: r.ctx, profile: r.profile, options: r.embedded, lost: r.lost}
 		},
+		func(r *fixerRun) Fixer { return embeddedMIMETypeFixer{} },
+		func(r *fixerRun) Fixer { return embeddedRelationshipFixer{} },
+		func(r *fixerRun) Fixer { return embeddedAssociationFixer{} },
 		func(r *fixerRun) Fixer { return presentationFixer{} },
 		func(r *fixerRun) Fixer { return fontDictFixer{} },
 		func(r *fixerRun) Fixer { return type0FontFixer{} },
