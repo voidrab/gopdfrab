@@ -214,6 +214,9 @@ var stableCheckIDs = map[string]int{
 	"SignatureByteRange":               202,
 	"SignatureCertificate":             203,
 	"SignatureSigners":                 204,
+	"EmbeddedFileMIMEType":             205,
+	"EmbeddedFileAFRelationship":       206,
+	"EmbeddedFileNotAssociated":        207,
 }
 
 func TestCheckIDsAreStable(t *testing.T) {
@@ -353,10 +356,20 @@ func TestChecksForClauseIn(t *testing.T) {
 	}
 }
 
+// partSpecific names the checks that are rules of one of the Part 2 numbered
+// levels only, and that level.
+var partSpecific = map[string]LevelType{
+	"EmbeddedFileNotPDFA":        A2B,
+	"EmbeddedFileMIMEType":       A3B,
+	"EmbeddedFileAFRelationship": A3B,
+	"EmbeddedFileNotAssociated":  A3B,
+}
+
 // TestPart2Clauses verifies that every Part 2 entry numbers a registered
-// PDF/A check under a well-formed clause, that ClauseIn(A2B) and
-// DescriptionIn(A2B) report the entry, and that a check applies to PDF/A-2b
-// exactly when Part 2 numbers it or it is an object-model check.
+// PDF/A check under a well-formed clause, that ClauseIn and DescriptionIn
+// report the entry under PDF/A-2b and PDF/A-3b alike, and that a check applies
+// to either level exactly when Part 2 numbers it (and no rule of the other
+// level only) or it is an object-model check.
 func TestPart2Clauses(t *testing.T) {
 	byName := map[string]Check{}
 	for _, c := range AllChecks() {
@@ -374,25 +387,81 @@ func TestPart2Clauses(t *testing.T) {
 		if !strings.HasPrefix(ref.clause, "6.") || ref.subclause < 0 {
 			t.Errorf("%s: Part 2 clause %q/%d", c.Name(), ref.clause, ref.subclause)
 		}
-		if clause, sub, ok := c.ClauseIn(A2B); !ok || clause != ref.clause || sub != ref.subclause {
-			t.Errorf("%s: ClauseIn(A2B) = %s/%d, %v, want %s/%d", c.Name(), clause, sub, ok, ref.clause, ref.subclause)
-		}
-		want := ref.description
-		if want == "" {
-			want = c.Description()
-		}
-		if got := c.DescriptionIn(A2B); got != want {
-			t.Errorf("%s: DescriptionIn(A2B) = %q, want %q", c.Name(), got, want)
-		}
 		if got := c.DescriptionIn(A1B); got != c.Description() {
 			t.Errorf("%s: DescriptionIn(A1B) = %q, want the Part 1 description", c.Name(), got)
+		}
+		for _, level := range []LevelType{A2B, A3B} {
+			if only, ok := partSpecific[name]; ok && only != level {
+				if _, _, ok := c.ClauseIn(level); ok {
+					t.Errorf("%s: ClauseIn(%s) is ok, but the rule is %s only", name, level, only)
+				}
+				continue
+			}
+			if clause, sub, ok := c.ClauseIn(level); !ok || clause != ref.clause || sub != ref.subclause {
+				t.Errorf("%s: ClauseIn(%s) = %s/%d, %v, want %s/%d", c.Name(), level, clause, sub, ok, ref.clause, ref.subclause)
+			}
+			want := ref.description
+			if want == "" {
+				want = c.Description()
+			}
+			if got := c.DescriptionIn(level); got != want {
+				t.Errorf("%s: DescriptionIn(%s) = %q, want %q", c.Name(), level, got, want)
+			}
 		}
 	}
 	for _, c := range AllChecks() {
 		_, numbered := part2Clauses[c.Name()]
-		if want := numbered || c.Clause() == ObjectModelClause; c.AppliesTo(A2B) != want {
-			t.Errorf("%s: AppliesTo(A2B) = %v, want %v", c.Name(), c.AppliesTo(A2B), want)
+		for _, level := range []LevelType{A2B, A3B} {
+			want := numbered || c.Clause() == ObjectModelClause
+			if only, ok := partSpecific[c.Name()]; ok && only != level {
+				want = false
+			}
+			if c.AppliesTo(level) != want {
+				t.Errorf("%s: AppliesTo(%s) = %v, want %v", c.Name(), level, c.AppliesTo(level), want)
+			}
 		}
+	}
+}
+
+// TestPart3EmbeddedFileRules verifies the 6.8 rules that differ between Parts
+// 2 and 3: the PDF/A-3 ones are numbered by veraPDF's tests, and the full
+// profiles enable each only under its own part.
+func TestPart3EmbeddedFileRules(t *testing.T) {
+	for _, tc := range []struct {
+		c    Check
+		sub  int
+		a2b  bool
+		a3b  bool
+		name string
+	}{
+		{Checks.Structure.EmbeddedFileMIMEType, 1, false, true, "MIME"},
+		{Checks.Structure.EmbeddedFileMissingNames, 2, true, true, "names"},
+		{Checks.Structure.EmbeddedFileAFRelationship, 3, false, true, "AFRelationship"},
+		{Checks.Structure.EmbeddedFileNotAssociated, 4, false, true, "association"},
+		{Checks.Structure.EmbeddedFileNotPDFA, 5, true, false, "PDF/A"},
+	} {
+		if tc.c.AppliesTo(A2B) != tc.a2b || tc.c.AppliesTo(A3B) != tc.a3b {
+			t.Errorf("%s: AppliesTo(A2B), AppliesTo(A3B) = %v, %v", tc.name, tc.c.AppliesTo(A2B), tc.c.AppliesTo(A3B))
+		}
+		if PDFA2B.Has(tc.c) != tc.a2b || PDFA3B.Has(tc.c) != tc.a3b {
+			t.Errorf("%s: PDFA2B.Has, PDFA3B.Has = %v, %v", tc.name, PDFA2B.Has(tc.c), PDFA3B.Has(tc.c))
+		}
+		level := A3B
+		if tc.a2b && !tc.a3b {
+			level = A2B
+		}
+		if clause, sub, ok := tc.c.ClauseIn(level); !ok || clause != "6.8" || sub != tc.sub {
+			t.Errorf("%s: ClauseIn(%s) = %s/%d, %v", tc.name, level, clause, sub, ok)
+		}
+	}
+	if c, ok := CheckByClauseIn(A3B, "6.8", 1); !ok || c != Checks.Structure.EmbeddedFileMIMEType {
+		t.Errorf("CheckByClauseIn(A3B, 6.8, 1) = %s, %v", c.Name(), ok)
+	}
+	if _, ok := CheckByClauseIn(A2B, "6.8", 1); ok {
+		t.Error("CheckByClauseIn(A2B, 6.8, 1) found a check, but test 1 is PDF/A-3 only")
+	}
+	if _, ok := CheckByClauseIn(A3B, "6.8", 5); ok {
+		t.Error("CheckByClauseIn(A3B, 6.8, 5) found a check, but test 5 is PDF/A-2 only")
 	}
 }
 
@@ -448,6 +517,7 @@ func TestFullProfilesEnableTheirPart(t *testing.T) {
 		{Legacy1B, func(c Check) bool { return c.Clause() != "" }},
 		{NewFullProfile(A1B), func(c Check) bool { return c.Clause() != "" }},
 		{PDFA2B, func(c Check) bool { return c.AppliesTo(A2B) }},
+		{PDFA3B, func(c Check) bool { return c.AppliesTo(A3B) }},
 		{NewFullProfile(ObjectModel), func(c Check) bool { return c.Clause() == ObjectModelClause }},
 		{NewFullProfile(Undefined), func(Check) bool { return false }},
 	} {
@@ -457,14 +527,16 @@ func TestFullProfilesEnableTheirPart(t *testing.T) {
 			}
 		}
 	}
-	if !PDFA2B.SkipUnreachableXObjects || !PDFA2B.SkipUnusedSimpleFonts {
-		t.Errorf("PDFA2B lost veraPDF's leniencies: %+v", PDFA2B)
+	for _, p := range []*Profile{PDFA2B, PDFA3B} {
+		if !p.SkipUnreachableXObjects || !p.SkipUnusedSimpleFonts {
+			t.Errorf("%s lost veraPDF's leniencies: %+v", p.Name(), p)
+		}
 	}
 }
 
-// TestNewPart2CheckRequiresAPart2Clause verifies that newPart2Check panics
-// when part2Clauses does not number the check, since such a check would apply
-// to no level.
+// TestNewPart2CheckRequiresAPart2Clause verifies that newPart2Check and
+// newPartCheck panic when part2Clauses does not number the check, since such a
+// check would apply to no level.
 func TestNewPart2CheckRequiresAPart2Clause(t *testing.T) {
 	savedLen := len(allChecksCatalog)
 	defer func() {
@@ -476,4 +548,17 @@ func TestNewPart2CheckRequiresAPart2Clause(t *testing.T) {
 		}
 	}()
 	newPart2Check(9999, "Unnumbered", "has no Part 2 clause")
+}
+
+func TestNewPartCheckRequiresAPart2Clause(t *testing.T) {
+	savedLen := len(allChecksCatalog)
+	defer func() {
+		if r := recover(); r == nil {
+			t.Error("newPartCheck did not panic on a check without a Part 2 clause")
+		}
+		if len(allChecksCatalog) != savedLen {
+			t.Errorf("catalog grew from %d to %d on a rejected registration", savedLen, len(allChecksCatalog))
+		}
+	}()
+	newPartCheck(9998, "Unnumbered", "has no Part 2 clause", partA3B)
 }

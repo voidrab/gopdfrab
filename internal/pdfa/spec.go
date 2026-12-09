@@ -72,6 +72,13 @@ type Spec struct {
 	OptionalContent bool
 	XRefStreams     bool
 	EmbeddedFiles   bool
+	// EmbeddedFilesPDFA says whether each embedded file must itself be a
+	// PDF/A file (ISO 19005-2 6.8 test 5), and AssociatedFiles whether each
+	// must instead carry its MIME type, an AFRelationship and an association
+	// with the document through an AF entry (ISO 19005-3 6.8 tests 1, 3, 4).
+	// Neither holds of a level that forbids embedded files.
+	EmbeddedFilesPDFA bool
+	AssociatedFiles   bool
 
 	// ICCMaxMajorVersion is the newest ICC profile major version allowed.
 	ICCMaxMajorVersion int
@@ -135,6 +142,8 @@ func For(level pdf.LevelType) (s Spec, ok bool) {
 		return a1b, true
 	case pdf.A2B:
 		return a2b, true
+	case pdf.A3B:
+		return a3b, true
 	case pdf.ObjectModel:
 		return objectModel, true
 	}
@@ -287,11 +296,12 @@ var a2b = Spec{
 	InlineImageFilters: NewNames("ASCIIHexDecode", "ASCII85Decode", "FlateDecode", "RunLengthDecode",
 		"CCITTFaxDecode", "DCTDecode", "AHx", "A85", "Fl", "RL", "CCF", "DCT"),
 	// 6.2.8.
-	SixteenBitImages: true,
-	Transparency:     true,
-	OptionalContent:  true,
-	XRefStreams:      true,
-	EmbeddedFiles:    true,
+	SixteenBitImages:  true,
+	Transparency:      true,
+	OptionalContent:   true,
+	XRefStreams:       true,
+	EmbeddedFiles:     true,
+	EmbeddedFilesPDFA: true,
 	// 6.2.3: ICC.1:2010.
 	ICCMaxMajorVersion:  4,
 	OutputIntentSubtype: "GTS_PDFA1",
@@ -304,6 +314,26 @@ var a2b = Spec{
 	// 6.1.2 and 6.1.3.
 	MaxPDFVersion: "1.7",
 	FileIDBytes:   true,
+}
+
+// a3b is PDF/A-3b, ISO 19005-3:2012 Level B. ISO 19005-3 repeats the rules of
+// ISO 19005-2 and only lets embedded files be of any format, so it is a2b with
+// its own identity and the associated-file rules of 6.8 in place of the PDF/A
+// ones.
+var a3b = func() Spec {
+	s := fromA2B(pdf.A3B, 3, "3")
+	s.EmbeddedFilesPDFA, s.AssociatedFiles = false, true
+	return s
+}()
+
+// fromA2B returns a copy of PDF/A-2b's spec for a later part that numbers its
+// clauses and limits its content alike. The Names sets are shared, read-only.
+func fromA2B(level pdf.LevelType, part int, xmpPart string) Spec {
+	s := a2b
+	s.Level = level
+	s.Part = part
+	s.XMPPart = xmpPart
+	return s
 }
 
 // objectModel is plain PDF: the object model, and none of PDF/A's rules.

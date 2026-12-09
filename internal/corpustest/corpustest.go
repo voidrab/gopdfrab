@@ -102,8 +102,18 @@ var (
 	}
 )
 
+// VeraPDF3B is the PDF/A-3b test corpus, checked with the PDFA3B profile.
+var VeraPDF3B = Corpus{
+	Name:    "veraPDF-3b",
+	Dir:     "tests/veraPDF/PDF_A-3b",
+	Profile: pdf.PDFA3B,
+	Default: pdf.PDFA3B,
+	Flavour: "3b",
+	Naming:  VeraPDFNames,
+}
+
 // All lists every committed corpus.
-var All = []Corpus{Isartor1B, VeraPDF1B, VeraPDF2B}
+var All = []Corpus{Isartor1B, VeraPDF1B, VeraPDF2B, VeraPDF3B}
 
 // repoRoot is the repository root, two directories above this file.
 var repoRoot = func() string {

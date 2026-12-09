@@ -20,6 +20,14 @@ type docRule struct {
 	fn     func(d *pdf.Reader, graph pdf.PDFValue, ctx *ValidationContext) []pdf.PDFError
 }
 
+// embeddedFileChecks are the checks of ISO 19005-2 and 19005-3 6.8 that
+// judging a file specification of an embedded file may report.
+var embeddedFileChecks = []pdf.Check{
+	pdf.Checks.Structure.EmbeddedFileMissingNames, pdf.Checks.Structure.EmbeddedFileNotPDFA,
+	pdf.Checks.Structure.EmbeddedFileMIMEType, pdf.Checks.Structure.EmbeddedFileAFRelationship,
+	pdf.Checks.Structure.EmbeddedFileNotAssociated,
+}
+
 // dictRules run on each dict, in this order.
 var dictRules = []dictRule{
 	{
@@ -37,10 +45,12 @@ var dictRules = []dictRule{
 		fn: validateObject,
 	},
 	{
-		checks: []pdf.Check{
-			pdf.Checks.Structure.EmbeddedFileMissingNames, pdf.Checks.Structure.EmbeddedFileNotPDFA,
-		},
-		fn: validateFileSpec,
+		checks: embeddedFileChecks,
+		fn:     validateFileSpec,
+	},
+	{
+		checks: embeddedFileChecks,
+		fn:     collectAssociatedFiles,
 	},
 	{
 		checks: []pdf.Check{
@@ -222,10 +232,14 @@ var (
 			fn: ocConfigRule,
 		},
 		{
+			checks: embeddedFileChecks,
+			fn:     embeddedFilesRule,
+		},
+		{
 			checks: []pdf.Check{
-				pdf.Checks.Structure.EmbeddedFileMissingNames, pdf.Checks.Structure.EmbeddedFileNotPDFA,
+				pdf.Checks.Structure.EmbeddedFileNotAssociated,
 			},
-			fn: embeddedFilesRule,
+			fn: unassociatedFilesRule,
 		},
 		{
 			checks: []pdf.Check{

@@ -20,6 +20,25 @@ Everything under `internal/` may change in any release.
 
 ## [Unreleased]
 
+### Added
+
+- PDF/A-3b verification and conversion: the `A3B` level and `PDFA3B` profile
+  (also in `gopdfrab/verify`, and `--profile pdfa3b`), passing the veraPDF
+  PDF/A-3b suite. Three checks enforce the PDF/A-3 embedded-file rules,
+  `EmbeddedFileMIMEType`, `EmbeddedFileAFRelationship` and
+  `EmbeddedFileNotAssociated`; `EmbeddedFileNotPDFA` is now a PDF/A-2b rule
+  only, so under PDF/A-3b an embedded file may be of any format and is not
+  decoded or verified. Converting to PDF/A-3b keeps embedded files as they are
+  and adds a missing MIME type (from the file name, else
+  `application/octet-stream`), an `AFRelationship` of `Unspecified`, and an
+  entry in the catalog's `AF` array.
+
+### Fixed
+
+- The image of a soft mask and the thumbnail of a file specification are no
+  longer reported as using a device colour space without an output intent
+  (6.2.4.3), matching veraPDF.
+
 ### Changed
 
 - A release now tells the website, which rebuilds its browser validator and

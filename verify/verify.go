@@ -32,7 +32,7 @@ type (
 
 	// Profile is the set of checks a Verify applies. A profile is immutable --
 	// AddCheck, RemoveCheck and Clear each return a clone -- so one profile may
-	// be shared by concurrent Verify calls. PDFA1B, Legacy1B, PDFA2B and PDF
+	// be shared by concurrent Verify calls. PDFA1B, Legacy1B, PDFA2B, PDFA3B and PDF
 	// are the ready-made ones; NewProfile returns an empty one.
 	//
 	// Fields:
@@ -46,8 +46,8 @@ type (
 	Profile = pdf.Profile
 
 	// LevelType is a conformance level: A1B for PDF/A-1b, A2B for PDF/A-2b,
-	// ObjectModel for the generic ISO 32000 checks, Undefined for none of
-	// them. It is Profile.Level and Result.Type. Verify returns an error for
+	// A3B for PDF/A-3b, ObjectModel for the generic ISO 32000 checks, Undefined
+	// for none of them. It is Profile.Level and Result.Type. Verify returns an error for
 	// any other level, including Undefined and the empty level of a zero-value
 	// Profile.
 	LevelType = pdf.LevelType
@@ -95,6 +95,7 @@ type (
 const (
 	A1B       = pdf.A1B
 	A2B       = pdf.A2B
+	A3B       = pdf.A3B
 	Undefined = pdf.Undefined
 	// ObjectModel is a reporting-only level for the generic ISO 32000
 	// object-model checks.
@@ -115,6 +116,8 @@ var (
 	Legacy1B = pdf.Legacy1B
 	// PDFA2B is the canonical PDF/A-2b profile.
 	PDFA2B = pdf.PDFA2B
+	// PDFA3B is the canonical PDF/A-3b profile.
+	PDFA3B = pdf.PDFA3B
 )
 
 // Checks is the registry of every selectable PDF/A check, grouped by area. The
@@ -155,7 +158,7 @@ type Options struct {
 }
 
 // NewProfile returns an empty profile for the given conformance level, which
-// must be A1B, A2B or ObjectModel for Verify to accept it.
+// must be A1B, A2B, A3B or ObjectModel for Verify to accept it.
 func NewProfile(level LevelType) *Profile { return pdf.NewProfile(level) }
 
 // ObjectModelOnly returns a fresh profile equal to [PDF]: only the generic ISO
@@ -164,12 +167,12 @@ func NewProfile(level LevelType) *Profile { return pdf.NewProfile(level) }
 // caller wants a profile nothing else shares.
 func ObjectModelOnly() *Profile { return pdf.ObjectModelOnly() }
 
-// Profiles returns the ready-made profiles: [PDFA1B], [Legacy1B], [PDFA2B]
-// and [PDF].
+// Profiles returns the ready-made profiles: [PDFA1B], [Legacy1B], [PDFA2B],
+// [PDFA3B] and [PDF].
 func Profiles() []*Profile { return pdf.Profiles() }
 
 // ProfileByName returns the ready-made profile with the given name, as
-// [Profile.Name] reports it: "pdfa1b", "legacy1b", "pdfa2b" or "pdf". ok is
+// [Profile.Name] reports it: "pdfa1b", "legacy1b", "pdfa2b", "pdfa3b" or "pdf". ok is
 // false for any other name.
 func ProfileByName(name string) (p *Profile, ok bool) { return pdf.ProfileByName(name) }
 

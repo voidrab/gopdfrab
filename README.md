@@ -17,6 +17,7 @@ to PDF/A or [check one](https://gopdfrab.voidrab.com/validate), without uploadin
 - PDF/A-1b verification and conversion, passing the full Isartor and veraPDF
   conformance suites
 - PDF/A-2b verification and conversion, passing the veraPDF PDF/A-2b suite
+- PDF/A-3b verification and conversion, passing the veraPDF PDF/A-3b suite
 - PDF structural verification and repair against the Arlington object model
 - Decryption of encrypted PDFs (RC4 40/128, AES-128, AES-256)
 - Page rendering, text with its position, and links, for viewers
@@ -25,7 +26,7 @@ to PDF/A or [check one](https://gopdfrab.voidrab.com/validate), without uploadin
 - A CLI and two WebAssembly builds
 
 The API is **stable as of 1.0**; [CHANGELOG.md](CHANGELOG.md) states the
-versioning policy. PDF/A-2u, PDF/A-3 and PDF/A-4 come next.
+versioning policy. PDF/A-2u, PDF/A-3u and PDF/A-4 come next.
 
 ## Command-line tool
 
@@ -75,7 +76,7 @@ then any rasterized pages, dropped features and lost objects, and last
 
 | Flag                | Meaning                                                                                 |
 | ------------------- | --------------------------------------------------------------------------------------- |
-| `--profile`         | `pdfa1b` (default), `legacy1b`, `pdfa2b`, or `pdf`                                      |
+| `--profile`         | `pdfa1b` (default), `legacy1b`, `pdfa2b`, `pdfa3b`, or `pdf`                            |
 | `--password`        | password for an encrypted input; visible in `ps`, so prefer `$GOPDFRAB_PASSWORD`        |
 | `--max-decoded-mb`  | cap a single stream's decoded output in MB (0 = default 256)                            |
 | `--max-resident-mb` | cap a document's rebuildable caches in MB (0 = default 64)                              |
@@ -320,8 +321,8 @@ draw; a conversion loads every font first and fails if one cannot be loaded.
 
 ## Profiles and checks
 
-`PDFA1B`, `Legacy1B`, `PDFA2B` and `PDF` are the ready-made profiles, named
-`pdfa1b`, `legacy1b`, `pdfa2b` and `pdf` as the CLI's `--profile` takes them
+`PDFA1B`, `Legacy1B`, `PDFA2B`, `PDFA3B` and `PDF` are the ready-made profiles,
+named `pdfa1b`, `legacy1b`, `pdfa2b`, `pdfa3b` and `pdf` as the CLI's `--profile` takes them
 (`ProfileByName`, `Profiles`, `Profile.Name`). Use `Legacy1B` for the verdicts
 of the older Isartor suite. A profile is immutable: `AddCheck`, `RemoveCheck`
 and `Clear` return a clone.
@@ -353,7 +354,7 @@ res, err := doc.Verify(p)
 | `Checks.ObjectModel`  | ISO 32000 object-model conformance, independent of PDF/A     |
 
 An eleventh group, `Checks.LogicalStructure` (6.8.x), is PDF/A-1a only, so
-`AllChecks()` returns 204 checks over all eleven groups, 199 over the ten above.
+`AllChecks()` returns 207 checks over all eleven groups, 202 over the ten above.
 A clause names a check only within a conformance level, so lookups take one:
 `CheckByClauseIn(gopdfrab.A1B, "6.3.4", 1)`, `ChecksForClauseIn` and
 `check.ClauseIn(level)`. The table lists PDF/A-1 clauses; PDF/A-2 numbers many

@@ -79,7 +79,7 @@ Every rule enforced by gopdfrab is registered in this registry as a `Check` cont
 - its `parts`, the conformance levels it is a rule of, so `ClauseIn(level)` can say which clause it enforces under a level, or that it is none of that level's; and
 - an `id`, written out at registration and pinned by a test, so adding a check never renumbers the others.
 
-There are 159 checks, organized into 11 groups: `Structure`, `Colour`, `Image`, `Transparency`, `Font`, `LogicalStructure`, `Annotation`, `Action`, `Metadata`, `Form`, and `ObjectModel`. `pdf.Checks` is the registry value, so a check can be referenced as `pdf.Checks.Structure.OptionalContent`.
+There are 207 checks, organized into 11 groups: `Structure`, `Colour`, `Image`, `Transparency`, `Font`, `LogicalStructure`, `Annotation`, `Action`, `Metadata`, `Form`, and `ObjectModel`. `pdf.Checks` is the registry value, so a check can be referenced as `pdf.Checks.Structure.OptionalContent`.
 
 A `Profile` as found in `profile.go` contains a conformance level and a set of enabled check IDs, allowing a caller to verify a document against all checks, some checks, or only the object model.
 
@@ -121,7 +121,7 @@ The check files generally follow these groups. To find where a particular check 
 | Annotation, Action, Form, Transparency | `checks_dict.go`                                     |
 | ObjectModel                            | `checks_objectmodel.go`                              |
 
-`LogicalStructure` is the exception. All five of its checks apply only to PDF/A-1**a**, so none of them are reported under the 1b profile. They are nevertheless registered and selectable, which is why `AllChecks()` returns 159 checks, while the README's table of ten groups contains 154.
+`LogicalStructure` is the exception. All five of its checks apply only to PDF/A-1**a**, so none of them are reported under the 1b profile. They are nevertheless registered and selectable, which is why `AllChecks()` returns 207 checks, while the README's table of ten groups contains 202.
 
 The font checks in `checks_font_program.go` do not parse font programs themselves; they call `internal/fontprog`, described below.
 

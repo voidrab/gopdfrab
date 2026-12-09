@@ -25,11 +25,13 @@ const (
 	partA1B
 	partObjectModel
 	partA2B
+	partA3B
 
 	// partsA1 is every Part 1 level: a Level B rule binds Level A too.
 	partsA1 = partA1A | partA1B
-	// partsA2 is every level that numbers its clauses as ISO 19005-2 does.
-	partsA2 = partA2B
+	// partsA2 is every level that numbers its clauses as ISO 19005-2 does:
+	// ISO 19005-3 numbers them identically.
+	partsA2 = partA2B | partA3B
 	// partsAll is every level, for the object-model checks: a file of any
 	// level must first be valid PDF.
 	partsAll = partsA1 | partsA2 | partObjectModel
@@ -42,6 +44,8 @@ func partOf(level LevelType) parts {
 		return partA1B
 	case A2B:
 		return partA2B
+	case A3B:
+		return partA3B
 	case ObjectModel:
 		return partObjectModel
 	}
@@ -56,24 +60,23 @@ func levelOf(p parts) LevelType {
 		return A1B
 	case partA2B:
 		return A2B
+	case partA3B:
+		return A3B
 	case partObjectModel:
 		return ObjectModel
 	}
 	return Undefined
 }
 
-// familyOf returns the set of levels in the ISO 19005 part that level belongs
-// to. The Part 1 family includes PDF/A-1a, so a Part 1 profile also enables
-// the Level A requirements.
+// familyOf returns the set of levels whose rules a full profile of level
+// enables. The Part 1 family includes PDF/A-1a, so a Part 1 profile also
+// enables the Level A requirements. Parts 2 and 3 share their clause
+// numbering but not every rule, so each is a family of its own level.
 func familyOf(level LevelType) parts {
-	switch p := partOf(level); {
-	case p&partsA1 != 0:
+	if p := partOf(level); p&partsA1 != 0 {
 		return partsA1
-	case p&partsA2 != 0:
-		return partsA2
-	default:
-		return p
 	}
+	return partOf(level)
 }
 
 // Name returns the CamelCase identifier of this check (e.g. "ImageWithSoftMask").
@@ -84,8 +87,8 @@ func (c Check) Name() string { return c.name }
 func (c Check) Description() string { return c.description }
 
 // DescriptionIn returns a summary of what c enforces under the given level.
-// It returns the Part 1 description unless the level is a Part 2 level that
-// words the rule differently.
+// It returns the Part 1 description unless the level is a Part 2 or Part 3
+// level that words the rule differently.
 func (c Check) DescriptionIn(level LevelType) string {
 	if partOf(level)&partsA2 != 0 {
 		if d := part2Clauses[c.name].description; d != "" {
@@ -218,12 +221,17 @@ type structureChecks struct {
 	OCConfigOrderIncomplete Check
 	OCConfigAutoState       Check
 	// 6.8 Embedded files, 6.10 Alternate presentations and transitions and
-	// 6.11 Document requirements, clauses of PDF/A-2 alone.
-	EmbeddedFileMissingNames Check
-	EmbeddedFileNotPDFA      Check
-	AlternatePresentations   Check
-	PresentationSteps        Check
-	CatalogRequirements      Check
+	// 6.11 Document requirements, clauses of PDF/A-2 and PDF/A-3 alone.
+	// EmbeddedFileNotPDFA is a PDF/A-2 rule only; the three after it are
+	// PDF/A-3 rules only.
+	EmbeddedFileMissingNames   Check
+	EmbeddedFileNotPDFA        Check
+	EmbeddedFileMIMEType       Check
+	EmbeddedFileAFRelationship Check
+	EmbeddedFileNotAssociated  Check
+	AlternatePresentations     Check
+	PresentationSteps          Check
+	CatalogRequirements        Check
 }
 
 type colourChecks struct {
@@ -552,13 +560,20 @@ func newCheck(id int, name, description, clause string, subclause int) Check {
 	return register(Check{id: id, name: name, description: description, clause: clause, subclause: subclause, parts: p})
 }
 
-// newPart2Check registers a check that is a rule of ISO 19005-2 only. It has
-// no Part 1 clause; part2Clauses numbers it.
+// newPart2Check registers a check that is a rule of ISO 19005-2 and
+// ISO 19005-3 only. It has no Part 1 clause; part2Clauses numbers it.
 func newPart2Check(id int, name, description string) Check {
+	return newPartCheck(id, name, description, partsA2)
+}
+
+// newPartCheck registers a check that is a rule of the given levels only,
+// none of them a Part 1 level. It has no Part 1 clause; part2Clauses numbers
+// it for every level of p.
+func newPartCheck(id int, name, description string, p parts) Check {
 	if _, ok := part2Clauses[name]; !ok {
 		panic(fmt.Sprintf("checks_catalog: Part 2 check %s has no Part 2 clause", name))
 	}
-	return register(Check{id: id, name: name, description: description, parts: partsA2})
+	return register(Check{id: id, name: name, description: description, parts: p})
 }
 
 // newLevelACheck registers a PDF/A-1a requirement, which binds no level a
@@ -793,9 +808,22 @@ func init() {
 			EmbeddedFileMissingNames: newPart2Check(197,
 				"EmbeddedFileMissingNames",
 				"The file specification dictionary of an embedded file must contain F and UF strings"),
-			EmbeddedFileNotPDFA: newPart2Check(198,
+			EmbeddedFileNotPDFA: newPartCheck(198,
 				"EmbeddedFileNotPDFA",
-				"Each embedded file must comply with PDF/A-1b or PDF/A-2b"),
+				"Under PDF/A-2, each embedded file must comply with PDF/A-1 or PDF/A-2 (PDF/A-2 only)",
+				partA2B),
+			EmbeddedFileMIMEType: newPartCheck(205,
+				"EmbeddedFileMIMEType",
+				"Each embedded file stream must give its MIME type in a Subtype entry",
+				partA3B),
+			EmbeddedFileAFRelationship: newPartCheck(206,
+				"EmbeddedFileAFRelationship",
+				"The file specification dictionary of an embedded file must contain an AFRelationship entry",
+				partA3B),
+			EmbeddedFileNotAssociated: newPartCheck(207,
+				"EmbeddedFileNotAssociated",
+				"The file specification dictionary of an embedded file must be associated with the document or a part of it through an AF entry",
+				partA3B),
 			AlternatePresentations: newPart2Check(199,
 				"AlternatePresentations",
 				"The name dictionary must not contain an AlternatePresentations entry"),

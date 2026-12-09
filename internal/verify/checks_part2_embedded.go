@@ -210,14 +210,14 @@ func validateFileSpec(v pdf.PDFDict, ctx *ValidationContext) {
 
 // embeddedFilesRule checks the file specifications of the EmbeddedFiles name
 // tree that have no Filespec type, which the walk does not recognise as file
-// specifications.
+// specifications, unless an AF array has already had them checked.
 func embeddedFilesRule(d *pdf.Reader, _ pdf.PDFValue, ctx *ValidationContext) []pdf.PDFError {
 	root, ok := catalog(d).(pdf.PDFDict)
 	if !ok {
 		return nil
 	}
 	for _, named := range EmbeddedFilesTree(root) {
-		if !IsFileSpec(named.Spec) {
+		if !IsFileSpec(named.Spec) && !ctx.embeddedSpecs[named.Spec.Entries] {
 			checkEmbeddedFileSpec(named.Spec, ctx)
 		}
 	}
@@ -225,8 +225,10 @@ func embeddedFilesRule(d *pdf.Reader, _ pdf.PDFValue, ctx *ValidationContext) []
 }
 
 // checkEmbeddedFileSpec reports the file specification fs when it has an EF
-// entry but lacks an F or UF string, and each of its embedded files that does
-// not comply with PDF/A-1b or PDF/A-2b.
+// entry but lacks an F or UF string. Beyond that the level decides: under
+// PDF/A-2 each of its embedded files that does not comply with PDF/A-1b or
+// PDF/A-2b is reported, under PDF/A-3 the rules of checkAssociatedFileSpec
+// apply instead.
 func checkEmbeddedFileSpec(fs pdf.PDFDict, ctx *ValidationContext) {
 	if _, ok := fs.Entries.Lookup("EF"); !ok {
 		return
@@ -235,10 +237,15 @@ func checkEmbeddedFileSpec(fs pdf.PDFDict, ctx *ValidationContext) {
 		ctx.Report(pdf.Checks.Structure.EmbeddedFileMissingNames, fs,
 			"file specification of an embedded file lacks an F or UF string")
 	}
-	for _, ef := range EmbeddedFileStreams(fs) {
-		if problem := ctx.embeddedFileProblem(ef); problem != "" {
-			ctx.Report(pdf.Checks.Structure.EmbeddedFileNotPDFA, fs, "embedded file "+problem)
+	if ctx.Spec.EmbeddedFilesPDFA {
+		for _, ef := range EmbeddedFileStreams(fs) {
+			if problem := ctx.embeddedFileProblem(ef); problem != "" {
+				ctx.Report(pdf.Checks.Structure.EmbeddedFileNotPDFA, fs, "embedded file "+problem)
+			}
 		}
+	}
+	if ctx.Spec.AssociatedFiles {
+		checkAssociatedFileSpec(fs, ctx)
 	}
 }
 

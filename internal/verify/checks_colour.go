@@ -121,8 +121,9 @@ func checkDeviceColour(obj pdf.PDFValue, cs pdf.PDFValue, ctx *ValidationContext
 // validateColourSpaceUsage checks dictionary-level colour-space usage: image and
 // shading colour spaces (6.2.3.3) and Separation/DeviceN alternate spaces (6.2.3.4).
 func validateColourSpaceUsage(v pdf.PDFDict, ctx *ValidationContext) {
+	ctx.exemptImageColour(v)
 	if (v.Entries.Get("Subtype") == pdf.PDFName{Value: "Image"}) {
-		if cs := v.Entries.Get("ColorSpace"); cs != nil {
+		if cs := v.Entries.Get("ColorSpace"); cs != nil && !ctx.colourExempt[v.Entries] {
 			checkDeviceColour(v, cs, ctx, "image")
 		}
 	}
@@ -131,6 +132,29 @@ func validateColourSpaceUsage(v pdf.PDFDict, ctx *ValidationContext) {
 		if cs := v.Entries.Get("ColorSpace"); cs != nil {
 			checkDeviceColour(v, cs, ctx, "shading")
 		}
+	}
+}
+
+// exemptImageColour marks the images v refers to whose colour space 6.2.4.3
+// does not judge, as veraPDF does not: the soft mask of an image, whose
+// DeviceGray space is mandatory and is not a colour the page shows, and the
+// thumbnail of a file specification, which is not page content. The walk runs
+// a dictionary's rules before it descends into the dictionary, so the mark is
+// there when the image itself is reached.
+func (ctx *ValidationContext) exemptImageColour(v pdf.PDFDict) {
+	mark := func(img pdf.PDFValue) {
+		if d, ok := img.(pdf.PDFDict); ok {
+			if ctx.colourExempt == nil {
+				ctx.colourExempt = map[pdf.Dict]bool{}
+			}
+			ctx.colourExempt[d.Entries] = true
+		}
+	}
+	if (v.Entries.Get("Subtype") == pdf.PDFName{Value: "Image"}) {
+		mark(v.Entries.Get("SMask"))
+	}
+	if IsFileSpec(v) || v.Entries.Get("EF") != nil {
+		mark(v.Entries.Get("Thumb"))
 	}
 }
 

@@ -289,3 +289,19 @@ func TestMaxResidentMBFlag(t *testing.T) {
 		t.Errorf("MaxResidentBytes after the flag = %d, want %d", got, 7<<20)
 	}
 }
+
+// TestVerifyAndConvertPDFA3BProfile verifies that --profile pdfa3b is accepted
+// by both commands and that verify names the profile in its report.
+func TestVerifyAndConvertPDFA3BProfile(t *testing.T) {
+	pass, _ := veraFixture(t)
+	if _, out, _ := runCLI("verify", "--profile", "pdfa3b", pass); !strings.HasPrefix(out, "profile: pdfa3b\n") {
+		t.Errorf("verify --profile pdfa3b: out=%q", out)
+	}
+	dst := filepath.Join(t.TempDir(), "out.pdf")
+	if code, _, stderr := runCLI("convert", "--profile", "pdfa3b", "-o", dst, pass); code != exitValid && code != exitInvalid {
+		t.Errorf("convert --profile pdfa3b: exit=%d stderr=%q", code, stderr)
+	}
+	if _, err := os.Stat(dst); err != nil {
+		t.Errorf("convert --profile pdfa3b wrote no output: %v", err)
+	}
+}

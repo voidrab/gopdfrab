@@ -161,7 +161,7 @@ func TestSummaryOmitsZeroSubclause(t *testing.T) {
 // itself, and that a PDFError stamped with a level that has none reports
 // Undefined.
 func TestLevelOfInvertsPartOf(t *testing.T) {
-	for _, level := range []LevelType{A1B, A2B, ObjectModel, Undefined} {
+	for _, level := range []LevelType{A1B, A2B, A3B, ObjectModel, Undefined} {
 		if got := levelOf(partOf(level)); got != level {
 			t.Errorf("levelOf(partOf(%q)) = %q", level, got)
 		}
