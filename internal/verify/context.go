@@ -43,6 +43,10 @@ type ValidationContext struct {
 	// uncoveredDeviceColour is set once a device colour space no output
 	// intent covers has been reported.
 	uncoveredDeviceColour bool
+	// colourExempt holds, by identity, the image dictionaries whose colour
+	// space 6.2.4.3 does not judge: soft masks and file specification
+	// thumbnails. See exemptImageColour.
+	colourExempt map[pdf.Dict]bool
 	// transparency is the 6.2.10 transparency analysis, kept for the whole
 	// document so content that several pages draw is scanned once.
 	transparency *transparencyScan
@@ -126,6 +130,14 @@ type ValidationContext struct {
 
 	// embeddedFiles judges the run's embedded files; nil until the first.
 	embeddedFiles *EmbeddedFileJudge
+
+	// embeddedSpecs holds, by identity, the file specifications of embedded
+	// files the walk has judged under ISO 19005-3 6.8, awaiting the same in
+	// the order it met them, and associated the file specifications
+	// the AF arrays it has met hold. See unassociatedFilesRule.
+	embeddedSpecs map[pdf.Dict]bool
+	awaiting      []pdf.PDFDict
+	associated    map[pdf.Dict]bool
 
 	// Spec is the conformance level's rules the checks apply. A check that
 	// reads it on a context without one panics: a nil Spec has no rules to
