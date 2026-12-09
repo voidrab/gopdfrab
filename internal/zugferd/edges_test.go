@@ -1,0 +1,182 @@
+package zugferd
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/voidrab/gopdfrab/internal/pdf"
+	"github.com/voidrab/gopdfrab/internal/pdfgen"
+)
+
+func TestFlavorNames(t *testing.T) {
+	for f, want := range map[Flavor]string{ZUGFeRD1: "ZUGFeRD 1.0", ZUGFeRD2: "ZUGFeRD 2.0", FacturX: "Factur-X / ZUGFeRD 2.1+", UnknownFlavor: "unknown"} {
+		if f.String() != want {
+			t.Errorf("%d.String() = %q", f, f.String())
+		}
+	}
+	for name, want := range map[string]Flavor{"ZUGFeRD-invoice.xml": ZUGFeRD2, "Factur-X.xml": FacturX, "xrechnung.xml": FacturX, "invoice.xml": UnknownFlavor} {
+		if got := FlavorOfFileName(name); got != want {
+			t.Errorf("FlavorOfFileName(%q) = %v", name, got)
+		}
+	}
+}
+
+func TestInspectDeclaredCharset(t *testing.T) {
+	data := append([]byte(`<?xml version="1.0" encoding="ISO-8859-1"?>`), ciiInvoice("urn:cen.eu:en16931:2017")[len(`<?xml version="1.0" encoding="UTF-8"?>`):]...)
+	if x, err := Inspect(data); err != nil || x.Profile != EN16931 {
+		t.Errorf("Inspect = %+v, %v", x, err)
+	}
+}
+
+func TestSeverityText(t *testing.T) {
+	for _, s := range []Severity{Error, Warning} {
+		b, _ := s.MarshalText()
+		var back Severity
+		if err := back.UnmarshalText(b); err != nil || back != s {
+			t.Errorf("%v round trip: %v, %v", s, back, err)
+		}
+	}
+	var s Severity
+	if err := s.UnmarshalText([]byte("fatal")); err == nil {
+		t.Error("an unknown severity was accepted")
+	}
+}
+
+func TestCheckMoreRules(t *testing.T) {
+	for name, tc := range map[string]struct {
+		edit func(*Input)
+		want string
+	}{
+		"bad xmp":       {func(in *Input) { in.XMP = []byte("<x:xmpmeta") }, "error:xmp-malformed"},
+		"pdf mime":      {func(in *Input) { in.Attachments[0].MIMEType = "application/pdf" }, "error:mime-type"},
+		"unknown guide": {func(in *Input) { in.Attachments[0].Data = ciiInvoice("urn:example") }, "error:guideline"},
+		"no version": {func(in *Input) {
+			in.XMP = []byte(strings.Replace(string(in.XMP), "<fx:Version>1.0</fx:Version>", "", 1))
+		},
+			"error:xmp-version"},
+	} {
+		in := goodInput()
+		tc.edit(&in)
+		if got := strings.Join(codes(Check(in)), " "); got != tc.want {
+			t.Errorf("%s: %s, want %s", name, got, tc.want)
+		}
+	}
+}
+
+func TestReadXMPForms(t *testing.T) {
+	// Properties as attributes, the schema's namespace URI as an attribute,
+	// and pdfaid:part as an element.
+	packet := `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/"><pdfaid:part>3</pdfaid:part></rdf:Description>
+<rdf:Description rdf:about="" xmlns:s="http://www.aiim.org/pdfa/ns/schema#"><rdf:li s:namespaceURI="urn:zugferd:pdfa:CrossIndustryDocument:invoice:2p0#"/></rdf:Description>
+<rdf:Description rdf:about="" xmlns:zf="urn:zugferd:pdfa:CrossIndustryDocument:invoice:2p0#" zf:DocumentType="INVOICE" zf:Version="1.0"/>
+</rdf:RDF></x:xmpmeta>`
+	x, err := ReadXMP([]byte(packet))
+	want := XMPInfo{Flavor: ZUGFeRD2, DocumentType: "INVOICE", Version: "1.0", Declared: true, PDFAPart: "3"}
+	if err != nil || x != want {
+		t.Errorf("ReadXMP = %+v, %v\nwant %+v", x, err, want)
+	}
+
+	// A declaration without properties still names the flavor.
+	x, _ = ReadXMP([]byte(strings.Replace(packet, `zf:DocumentType="INVOICE" zf:Version="1.0"`, "", 1)))
+	if x.Flavor != ZUGFeRD2 || !x.Declared || x.DocumentType != "" {
+		t.Errorf("declaration only: %+v", x)
+	}
+
+	for _, bad := range []string{
+		`<a>`,
+		`<a xmlns:fx="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#"><fx:Version><b></fx:Version></a>`,
+	} {
+		if _, err := ReadXMP([]byte(bad)); err == nil {
+			t.Errorf("ReadXMP(%q) succeeded", bad)
+		}
+	}
+}
+
+func TestPatchXMPRefuses(t *testing.T) {
+	m := NewMetadata(FacturX, Basic)
+	for name, packet := range map[string]string{
+		"truncated":                  `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">`,
+		"truncated invoice property": `<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:fx="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#"><fx:Version>`,
+		"truncated schema entry":     `<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:e="http://www.aiim.org/pdfa/ns/extension/"><rdf:Description><e:schemas><rdf:Bag><rdf:li>`,
+		"unprefixed rdf":             `<RDF xmlns="http://www.w3.org/1999/02/22-rdf-syntax-ns#"></RDF>`,
+	} {
+		if _, err := PatchXMP([]byte(packet), m); err == nil {
+			t.Errorf("%s: patched", name)
+		}
+	}
+
+	// A second rdf:RDF gets nothing: the invoice is described once.
+	two := `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"></rdf:RDF><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"></rdf:RDF></x:xmpmeta>`
+	out, err := PatchXMP([]byte(two), m)
+	if err != nil || strings.Count(string(out), "<fx:Version>") != 1 {
+		t.Errorf("two rdf:RDF: %v\n%s", err, out)
+	}
+}
+
+// documentPDF is a PDF whose catalog lists, in its EmbeddedFiles tree and
+// AF array, the file specification object 5 written by fileSpec.
+func documentPDF(fileSpec, stream string) []byte {
+	b := pdfgen.NewBuilder("%PDF-1.7\n%\xe2\xe3\xcf\xd3\n")
+	b.Obj(1, "<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(factur-x.xml) 5 0 R] >> >> /AF [5 0 R] >>")
+	b.Obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+	b.Obj(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>")
+	b.StreamObj(4, stream, ciiInvoice("urn:cen.eu:en16931:2017"))
+	b.Obj(5, fileSpec)
+	return b.FinishClassic("<< /Size 6 /Root 1 0 R >>")
+}
+
+func openDocument(t *testing.T, data []byte) *pdf.Reader {
+	t.Helper()
+	r, err := pdf.OpenBytes(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { r.Close() })
+	return r
+}
+
+func TestReadDocument(t *testing.T) {
+	r := openDocument(t, documentPDF(
+		"<< /Type /Filespec /F (factur-x.xml) /UF (factur-x.xml) /AFRelationship (Alternative) /EF << /F 4 0 R >> >>",
+		"<< /Type /EmbeddedFile /Subtype /text#2Fxml /Params << /ModDate (D:20261209103000+01'00') >>"))
+	inv, err := Read(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// AFRelationship is a string, not a name, so it reads as none.
+	if inv.Relationship != "" || inv.Profile != EN16931 || inv.ModTime.Hour() != 10 {
+		t.Errorf("Read = %+v", inv)
+	}
+
+	// An undecodable stream is reported, not returned as content.
+	r = openDocument(t, documentPDF(
+		"<< /Type /Filespec /F (factur-x.xml) /UF (factur-x.xml) /EF << /F 4 0 R >> >>",
+		"<< /Type /EmbeddedFile /Filter /FlateDecode"))
+	if _, err := Read(r); err == nil {
+		t.Error("an undecodable invoice was read")
+	}
+
+	// A file specification without an embedded file holds no invoice.
+	r = openDocument(t, documentPDF("<< /Type /Filespec /F (factur-x.xml) >>", "<<"))
+	if _, err := Read(r); !errors.Is(err, ErrNoInvoice) {
+		t.Errorf("error = %v, want ErrNoInvoice", err)
+	}
+}
+
+func TestVerifyDocumentRefuses(t *testing.T) {
+	r := openDocument(t, documentPDF("<< /Type /Filespec /F (factur-x.xml) >>", "<<"))
+	if _, err := Verify(context.Background(), r, pdf.PDFA2B); err == nil {
+		t.Error("verified against PDF/A-2b")
+	}
+	if _, err := Verify(context.Background(), r, nil); err == nil {
+		t.Error("verified against no profile")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := Verify(ctx, r, pdf.PDFA3B); err == nil {
+		t.Error("a cancelled verify succeeded")
+	}
+}
