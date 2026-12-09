@@ -160,8 +160,8 @@ func VerifyInvoiceBytesContext(ctx context.Context, data []byte, o Options) (Inv
 // inv.XML must be a CII invoice whose guideline names its profile, or inv
 // must name the profile. Fields left empty are filled as the specifications
 // prescribe: the file name of the flavor (factur-x.xml for current
-// invoices), the relationship Alternative (Data for MINIMUM and BASIC WL),
-// the current time. An invoice ConvertInvoice cannot embed is refused with an
+// invoices), the relationship Data, as FeRD's own samples have it, and the
+// current time. An invoice ConvertInvoice cannot embed is refused with an
 // error matching ErrInvalidInvoice.
 //
 // The result is judged against PDF/A-3b, as Convert's is; VerifyInvoiceBytes

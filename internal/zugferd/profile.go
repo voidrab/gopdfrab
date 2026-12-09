@@ -143,22 +143,11 @@ const (
 	XRechnung Profile = "XRECHNUNG"
 )
 
-// IsInvoice reports whether a document of profile p is an invoice in law,
-// rather than a booking aid: MINIMUM and BASIC WL do not carry the
-// invoice lines and so are not invoices under EN 16931, and in Germany not
-// invoices at all. Their XML is Data to the PDF; the others' is an
-// Alternative to it.
-func (p Profile) IsInvoice() bool { return p != Minimum && p != BasicWL }
-
-// DefaultRelationship returns the AFRelationship the specifications
-// recommend for an invoice of profile p: Alternative when the XML is an
-// invoice equivalent to the PDF, Data when it is not.
-func (p Profile) DefaultRelationship() string {
-	if p.IsInvoice() {
-		return "Alternative"
-	}
-	return "Data"
-}
+// DefaultRelationship is the AFRelationship given to an invoice embedded
+// without one. The specifications allow Data, Source and Alternative;
+// FeRD's own ZUGFeRD 2.5.2 samples use Data for every profile, MINIMUM to
+// EN 16931, so that is the default.
+const DefaultRelationship = "Data"
 
 // guideline maps a lower-cased guideline URN to its flavor and profile.
 var guidelines = map[string]struct {

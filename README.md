@@ -346,9 +346,8 @@ cr, err := gopdfrab.ConvertInvoice(path, gopdfrab.Invoice{XML: xml}) // or Conve
 `ConvertInvoice` converts the PDF to PDF/A-3b and embeds the XML, replacing
 any invoice the document already carries. What the specifications fix, it
 takes from the XML's guideline: the profile, the file name (`factur-x.xml`,
-or `xrechnung.xml` for XRECHNUNG), the `AFRelationship` (`Alternative`, but
-`Data` for MINIMUM and BASIC WL, which are not invoices in law) and the four
-XMP properties with their extension schema. Any field set in `Invoice`
+or `xrechnung.xml` for XRECHNUNG), the `AFRelationship` (`Data`, as FeRD's own samples have it; `Alternative` and
+`Source` are the other values allowed) and the four XMP properties with their extension schema. Any field set in `Invoice`
 overrides that default, and one that contradicts the XML or the format is
 refused with an error matching `ErrInvalidInvoice`. The rest of the
 document's XMP is kept.
@@ -359,16 +358,22 @@ container rules, each finding an `InvoiceIssue` with a stable `Code`:
 | Code | Rule |
 | --- | --- |
 | `no-invoice`, `several-invoices` | one embedded file is named as an invoice |
-| `not-associated`, `relationship`, `relationship-profile` | it is in the catalog's `AF` array, with `AFRelationship` Data, Source or Alternative, as fits its profile |
-| `mime-type`, `file-name`, `flavor-mismatch` | it is `text/xml`, named as its generation names it |
+| `not-associated`, `relationship` | it is in the catalog's `AF` array, with `AFRelationship` Data, Source or Alternative |
+| `mime-type`, `file-name`, `flavor-mismatch` | it is `text/xml` or `application/xml`, named as its generation names it |
 | `xml-malformed`, `xml-root`, `guideline`, `invoice-unreadable` | it is CII XML whose guideline names a profile |
 | `pdfa-part`, `xmp-missing`, `xmp-undeclared`, `xmp-flavor`, `xmp-malformed` | the XMP claims PDF/A-3 and declares the invoice properties |
 | `xmp-document-type`, `xmp-file-name`, `xmp-version`, `xmp-conformance-level` | the properties agree with the embedded file |
 
-An `InvoiceWarning` departs from a recommendation, or from a German rule;
-only an `InvoiceError` makes `Valid` false. Neither function judges the
+An `InvoiceWarning` is something a reader copes with, such as a second
+invoice or a file name in the wrong case; only an `InvoiceError` makes `Valid` false. Neither function judges the
 invoice's content: its sums and the EN 16931 and XRechnung business rules take
 a Schematron validator such as Mustang or the KoSIT validator.
+
+The official FeRD samples are the test corpus: `scripts/fetch-zugferd-samples.sh`
+downloads them into `tests/zugferd/` and checks their hashes, and the tests then
+hold gopdfrab to the verdict recorded for each in `tests/zugferd/manifest.json`
+and repair each with `ConvertInvoice`. FeRD publishes them without a licence,
+so they are fetched, not committed.
 
 From the command line:
 

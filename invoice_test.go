@@ -81,7 +81,7 @@ func TestConvertInvoiceRoundTrip(t *testing.T) {
 		t.Error("the extracted XML differs from the embedded XML")
 	}
 	want := Invoice{
-		FileName: "factur-x.xml", Relationship: "Alternative", MIMEType: "text/xml",
+		FileName: "factur-x.xml", Relationship: "Data", MIMEType: "text/xml",
 		Flavor: InvoiceFacturX, Profile: InvoiceEN16931, Guideline: "urn:cen.eu:en16931:2017",
 		ID: "INV-2026-0001", TypeCode: "380",
 	}

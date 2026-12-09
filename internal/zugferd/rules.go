@@ -12,8 +12,8 @@ type Severity int
 const (
 	// Error: a reader of the format may reject the document or misread it.
 	Error Severity = iota
-	// Warning: the document departs from a recommendation, or from a
-	// national rule (German, mostly) that not every reader applies.
+	// Warning: the document departs from the specifications in a way
+	// readers cope with, such as a file name in the wrong case.
 	Warning
 )
 
@@ -36,27 +36,26 @@ type Issue struct {
 
 // The rules Check reports.
 const (
-	CodeNoInvoice          = "no-invoice"
-	CodeSeveralInvoices    = "several-invoices"
-	CodeNotAssociated      = "not-associated"
-	CodeRelationship       = "relationship"
-	CodeMIMEType           = "mime-type"
-	CodeFileName           = "file-name"
-	CodeXMLMalformed       = "xml-malformed"
-	CodeXMLRoot            = "xml-root"
-	CodeGuideline          = "guideline"
-	CodeFlavorMismatch     = "flavor-mismatch"
-	CodePDFAPart           = "pdfa-part"
-	CodeXMPMissing         = "xmp-missing"
-	CodeXMPUndeclared      = "xmp-undeclared"
-	CodeXMPFlavor          = "xmp-flavor"
-	CodeXMPDocumentType    = "xmp-document-type"
-	CodeXMPFileName        = "xmp-file-name"
-	CodeXMPVersion         = "xmp-version"
-	CodeXMPConformance     = "xmp-conformance-level"
-	CodeXMPMalformed       = "xmp-malformed"
-	CodeInvoiceUnreadable  = "invoice-unreadable"
-	CodeRelationshipLawful = "relationship-profile"
+	CodeNoInvoice         = "no-invoice"
+	CodeSeveralInvoices   = "several-invoices"
+	CodeNotAssociated     = "not-associated"
+	CodeRelationship      = "relationship"
+	CodeMIMEType          = "mime-type"
+	CodeFileName          = "file-name"
+	CodeXMLMalformed      = "xml-malformed"
+	CodeXMLRoot           = "xml-root"
+	CodeGuideline         = "guideline"
+	CodeFlavorMismatch    = "flavor-mismatch"
+	CodePDFAPart          = "pdfa-part"
+	CodeXMPMissing        = "xmp-missing"
+	CodeXMPUndeclared     = "xmp-undeclared"
+	CodeXMPFlavor         = "xmp-flavor"
+	CodeXMPDocumentType   = "xmp-document-type"
+	CodeXMPFileName       = "xmp-file-name"
+	CodeXMPVersion        = "xmp-version"
+	CodeXMPConformance    = "xmp-conformance-level"
+	CodeXMPMalformed      = "xmp-malformed"
+	CodeInvoiceUnreadable = "invoice-unreadable"
 )
 
 // Attachment is an embedded file of the document that is named as an
@@ -154,10 +153,11 @@ func Check(in Input) Report {
 	case !validRelationships[a.Relationship]:
 		add(CodeRelationship, Error, "the invoice's AFRelationship is %s, not Data, Source or Alternative", a.Relationship)
 	}
+	// The specifications name text/xml, and FeRD's own samples use
+	// application/xml, which RFC 7303 makes the preferred name: both are
+	// the XML media type.
 	switch strings.ToLower(a.MIMEType) {
-	case "text/xml":
-	case "application/xml":
-		add(CodeMIMEType, Warning, "the invoice's MIME type is application/xml; the specifications name text/xml")
+	case "text/xml", "application/xml":
 	case "":
 		add(CodeMIMEType, Error, "the invoice's embedded file stream has no MIME type (Subtype)")
 	default:
@@ -197,13 +197,6 @@ func Check(in Input) Report {
 		add(CodeFileName, Warning, "the invoice is embedded as %q; %s spells it %q", a.Name, x.Flavor, names[0])
 	default:
 		add(CodeFlavorMismatch, Error, "the invoice is %s XML but is embedded as %q; %s names it %q", x.Flavor, a.Name, x.Flavor, names[0])
-	}
-	switch {
-	case x.Profile == "":
-	case x.Profile.IsInvoice() && a.Relationship == "Data":
-		add(CodeRelationshipLawful, Warning, "the profile %s is an invoice, which Germany requires to be embedded as Alternative, not Data", x.Profile)
-	case !x.Profile.IsInvoice() && a.Relationship == "Alternative":
-		add(CodeRelationshipLawful, Warning, "the profile %s is not an invoice under EN 16931, so its XML is Data to the PDF, not an Alternative", x.Profile)
 	}
 
 	// --- the XMP ---

@@ -67,3 +67,7 @@ testdata/fuzz/
 # GoReleaser output; kept out of the tree so release builds stay clean
 # and Go stamps the tag as the version
 /dist/
+
+# ZUGFeRD sample invoices: fetched from a manifest of hashes
+# (see tests/zugferd/README.md), not redistributed.
+tests/zugferd/**/*.pdf

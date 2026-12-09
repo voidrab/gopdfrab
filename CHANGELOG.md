@@ -36,6 +36,12 @@ Everything under `internal/` may change in any release.
   verifies, extracts and embeds. The invoice's content is not checked
   against the EN 16931 business rules.
 
+- A test corpus of official FeRD ZUGFeRD 2.5.2 samples (MINIMUM, BASIC,
+  EN 16931), fetched by `scripts/fetch-zugferd-samples.sh` and pinned by hash
+  in `tests/zugferd/manifest.json`. Each is held to its recorded verdict and
+  must come out of `ConvertInvoice` valid; the repaired files also pass
+  Mustang.
+
 - PDF/A-3b verification and conversion: the `A3B` level and `PDFA3B` profile
   (also in `gopdfrab/verify`, and `--profile pdfa3b`), passing the veraPDF
   PDF/A-3b suite. Three checks enforce the PDF/A-3 embedded-file rules,

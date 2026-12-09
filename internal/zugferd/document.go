@@ -20,9 +20,10 @@ type Invoice struct {
 	// FileName is the embedded file's name: factur-x.xml, xrechnung.xml,
 	// zugferd-invoice.xml or ZUGFeRD-invoice.xml.
 	FileName string
-	// Relationship is the file specification's AFRelationship: Alternative
-	// when the XML is an invoice equivalent to the PDF, Data when it is not
-	// (MINIMUM, BASIC WL), Source when the PDF was made from it.
+	// Relationship is the file specification's AFRelationship: Data,
+	// Alternative when the XML is meant as the PDF's equivalent, Source when
+	// the PDF was made from it. Data when written here without one, as
+	// FeRD's own samples have it.
 	Relationship string
 	// MIMEType is the embedded file's type, text/xml when written here.
 	MIMEType string
@@ -197,7 +198,7 @@ func Prepare(inv Invoice, now time.Time) (AttachOptions, Metadata, error) {
 	}
 	rel := inv.Relationship
 	if rel == "" {
-		rel = p.DefaultRelationship()
+		rel = DefaultRelationship
 	}
 	if !validRelationships[rel] {
 		return bad("the relationship is %s, not Data, Source or Alternative", rel)

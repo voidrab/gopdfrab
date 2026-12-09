@@ -197,8 +197,8 @@ func TestCheck(t *testing.T) {
 		"unassociated":    {func(in *Input) { in.Attachments[0].Associated = false }, []string{"error:not-associated"}},
 		"no relationship": {func(in *Input) { in.Attachments[0].Relationship = "" }, []string{"error:relationship"}},
 		"supplement":      {func(in *Input) { in.Attachments[0].Relationship = "Supplement" }, []string{"error:relationship"}},
-		"data":            {func(in *Input) { in.Attachments[0].Relationship = "Data" }, []string{"warning:relationship-profile"}},
-		"application/xml": {func(in *Input) { in.Attachments[0].MIMEType = "application/xml" }, []string{"warning:mime-type"}},
+		"source":          {func(in *Input) { in.Attachments[0].Relationship = "Source" }, nil},
+		"application/xml": {func(in *Input) { in.Attachments[0].MIMEType = "application/xml" }, nil},
 		"no mime":         {func(in *Input) { in.Attachments[0].MIMEType = "" }, []string{"error:mime-type"}},
 		"uf differs":      {func(in *Input) { in.Attachments[0].UF = "x.xml" }, []string{"warning:file-name"}},
 		"bad xml":         {func(in *Input) { in.Attachments[0].Data = []byte("<a>") }, []string{"error:xml-malformed"}},
@@ -209,7 +209,7 @@ func TestCheck(t *testing.T) {
 		},
 			[]string{"error:xml-root"}},
 		"no guideline":  {func(in *Input) { in.Attachments[0].Data = ciiInvoice("") }, []string{"error:guideline"}},
-		"other profile": {func(in *Input) { in.Attachments[0].Data = ciiInvoice("urn:factur-x.eu:1p0:minimum") }, []string{"error:xmp-conformance-level", "warning:relationship-profile"}},
+		"other profile": {func(in *Input) { in.Attachments[0].Data = ciiInvoice("urn:factur-x.eu:1p0:minimum") }, []string{"error:xmp-conformance-level"}},
 		"wrong name case": {func(in *Input) {
 			a := &in.Attachments[0]
 			a.Name, a.F, a.UF = "Factur-X.xml", "Factur-X.xml", "Factur-X.xml"
@@ -251,7 +251,7 @@ func TestPrepare(t *testing.T) {
 		t.Errorf("Prepare = %+v, %+v", a, m)
 	}
 	a, m, err = Prepare(Invoice{XML: ciiInvoice("urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0")}, now)
-	if err != nil || a.Name != "xrechnung.xml" || m.DocumentFileName != "xrechnung.xml" || a.Relationship != "Alternative" {
+	if err != nil || a.Name != "xrechnung.xml" || m.DocumentFileName != "xrechnung.xml" || a.Relationship != "Data" {
 		t.Errorf("XRechnung: %+v, %+v, %v", a, m, err)
 	}
 	a, m, err = Prepare(Invoice{XML: []byte(zf1Invoice)}, now)
