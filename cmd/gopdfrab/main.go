@@ -1,7 +1,7 @@
 // Command gopdfrab verifies and converts PDFs for PDF/A-1b and PDF/A-2b
 // conformance from the command line. It is a thin wrapper over the public
 // API: the verify subcommand and the shared reporting use gopdfrab/verify,
-// and only convert uses gopdfrab.
+// and only convert and invoice use gopdfrab.
 //
 // Exit codes: 0 conformant, 1 non-conformant, 2 error.
 package main
@@ -46,6 +46,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runVerify(ctx, args[1:], stdout, stderr)
 	case "convert":
 		return runConvert(ctx, args[1:], stdout, stderr)
+	case "invoice":
+		return runInvoice(ctx, args[1:], stdout, stderr)
 	case "version", "-version", "--version":
 		fmt.Fprintln(stdout, version())
 		return exitValid
@@ -65,6 +67,7 @@ func usage(w io.Writer) {
 usage:
   gopdfrab verify  [flags] <path-or-dir>...   verify conformance (dirs walked recursively)
   gopdfrab convert [flags] <input> [output]   rewrite a PDF towards conformance
+  gopdfrab invoice <verify|extract|embed>      ZUGFeRD / Factur-X electronic invoices
   gopdfrab version                            print the version
   gopdfrab help                               show this help
 
