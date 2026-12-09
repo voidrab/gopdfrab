@@ -99,4 +99,11 @@
 // seek/ReadAt read path: it produces byte-for-byte identical results (verified
 // against the mmap path over both conformance corpora), but does not offer the
 // larger-than-RAM guarantee. On js/wasm only the *Bytes entry points apply.
+//
+// # More
+//
+// Guides, the CLI reference and a PDF/A error reference are at
+// https://gopdfrab.voidrab.com. The same engine, compiled to WebAssembly,
+// converts and validates files in the browser without uploading them:
+// https://gopdfrab.voidrab.com/convert.
 package gopdfrab

@@ -8,6 +8,12 @@ PDF/A processing for go!
 
 Verify and convert PDF documents with a small, predictable open source library.
 
+**[Website and docs](https://gopdfrab.voidrab.com)** ·
+**[Try it in your browser](https://gopdfrab.voidrab.com/convert)**: convert a PDF
+to PDF/A or [check one](https://gopdfrab.voidrab.com/validate), without uploading it ·
+[Benchmarks](https://gopdfrab.voidrab.com/benchmarks) ·
+[PDF/A error reference](https://gopdfrab.voidrab.com/pdfa-errors)
+
 - PDF/A-1b verification and conversion, passing the full Isartor and veraPDF
   conformance suites
 - PDF/A-2b verification and conversion, passing the veraPDF PDF/A-2b suite
