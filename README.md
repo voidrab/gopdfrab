@@ -561,8 +561,12 @@ GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o gopdfrab.wasm ./wasm
 Each build registers global functions that accept a `Uint8Array` and an
 optional profile name and return a Promise. These are
 `gopdfrabVerify(bytes, profile?)` and, in the full build only,
-`gopdfrabConvert(bytes, profile?)`. The doc comments in `wasm/main.go` and
-`wasm/internal/jsapi` describe them in detail.
+`gopdfrabConvert(bytes, profile?)`. Both builds also register
+`gopdfrabVerifyInvoice(bytes)`, which judges a ZUGFeRD or Factur-X invoice
+and returns its embedded XML, and the full build registers
+`gopdfrabConvertInvoice(pdf, xml)`, which makes one from a PDF and a CII
+invoice. The doc comments in `wasm/main.go` and `wasm/internal/jsapi`
+describe them in detail.
 
 The npm package in [`npm/`](npm/README.md) wraps both builds in a typed API
 for browsers and Node.js and loads each build when it is first used. The
