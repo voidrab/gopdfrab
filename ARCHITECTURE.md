@@ -25,6 +25,7 @@ The entire project is a single Go module with no dependencies other than `klausp
 | `internal/verify`    | Contains the PDF/A checks.                                                       |
 | `internal/raster`    | Renders page content to images, for the raster fallback and the fidelity gate.   |
 | `internal/convert`   | Contains the fixers and the fix loop.                                            |
+| `internal/zugferd`   | Knows ZUGFeRD and Factur-X: invoice XML, its XMP, the container rules.           |
 | `internal/fidelity`  | Compares input and output renders page by page, for the fidelity gate.           |
 | `internal/writer`    | Serializes the object graph back into PDF bytes.                                 |
 | `internal/arlington` | Contains the Arlington PDF Model tables used by the object-model checks.         |
@@ -36,7 +37,8 @@ The entire project is a single Go module with no dependencies other than `klausp
 The packages form layers, and imports only point downwards:
 
 ```text
-convert                                    → verify, fidelity, raster, writer, fontedit, content, fontprog, fontsubst, arlington, pdfa, pdf
+convert                                    → zugferd, verify, fidelity, raster, writer, fontedit, content, fontprog, fontsubst, arlington, pdfa, pdf
+zugferd                                    → verify, pdf
 verify                                     → fontprog, arlington, ber, pdfa, pdf
 fidelity                                   → raster, content, pdf
 raster                                     → content, fontprog, fontsubst, pdf
@@ -51,9 +53,17 @@ ber, arlington, pdfgen                     → (nothing internal)
 
 `gopdfrab.go` at the root defines the public API: `Verify`, `Convert`, and `Open`, together with their `Bytes`, `All`, `Each`, and `Context` variants, as well as `Document` and `Options`. It contains almost no implementation logic; instead, it re-exports types and delegates to the internal packages.
 
-`verify/` is the second public package: the verification half of that API, under the same names and over the same type aliases, for programs that never convert. It imports only `internal/pdf` and `internal/verify`, so it never reaches the converter. `TestVerifyPackageIsLight` (`layering_test.go`) fails if any chain of imports from it reaches `convert`, `fidelity`, `fontedit`, `fontsubst`, `raster` or `writer`, and `TestVerifyAPIParity` (`verify_api_test.go`) fails if its API drifts from the root package's verification half. `Limits` is defined there and aliased at the root, so there is one type.
+`verify/` is the second public package: the verification half of that API, under the same names and over the same type aliases, for programs that never convert. It imports only `internal/pdf`, `internal/verify` and `internal/zugferd`, so it never reaches the converter. `TestVerifyPackageIsLight` (`layering_test.go`) fails if any chain of imports from it reaches `convert`, `fidelity`, `fontedit`, `fontsubst`, `raster` or `writer`, and `TestVerifyAPIParity` (`verify_api_test.go`) fails if its API drifts from the root package's verification half. `Limits` is defined there and aliased at the root, so there is one type.
 
 `cmd/gopdfrab` provides the CLI. `wasm/main.go` is the full browser build and `wasm/verify/main.go` the verify-only one, built on `gopdfrab/verify`; both share the JavaScript bridge in `wasm/internal/jsapi`.
+
+## internal/zugferd — electronic invoices
+
+A ZUGFeRD or Factur-X invoice is a PDF/A-3 file with three extra parts: the invoice as Cross Industry Invoice XML, embedded under a fixed name (`factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml` or `ZUGFeRD-invoice.xml`); a file specification that lists it in the catalog's `AF` array with an `AFRelationship` of `Alternative`, `Data` or `Source`; and four XMP properties (`DocumentType`, `DocumentFileName`, `Version`, `ConformanceLevel`) in the namespace of the generation, declared by a PDF/A extension schema. `internal/zugferd` knows these parts and nothing else. Whether the PDF is PDF/A-3 is `internal/verify`'s question, and whether the invoice adds up, under the EN 16931 business rules, is a question for a business-rule validator, which gopdfrab is not.
+
+`profile.go` holds the standard's tables: flavours, profiles and guideline URNs. `xml.go` reads the root element, the guideline and the invoice number from the XML. `xmp.go` reads the four properties and patches them into a packet by splicing its bytes, as `identifyXMP` does for the PDF/A identification: stale invoice properties and their schema entries come out, and the new schema entry joins the packet's existing `pdfaExtension:schemas` bag. A second bag would be a duplicate property. `rules.go` judges what a document holds as `Issue`s, with stable codes and an error or warning severity. `pdf.go` finds and attaches invoices in the object graph, and `document.go` puts the parts together for the public `Document.Invoice`, `VerifyInvoice` and `ConvertInvoice`.
+
+The converter embeds an invoice once, right after the pre-emptive phase, when `regenerateXMP` has installed the packet the level accepts (`attachInvoice`, `fixups_invoice.go`). It keeps the packet patched in place if `verify.DocumentXMPConforms` still accepts it, and otherwise patches a freshly built one. The fix loop then verifies the result like the rest of the document. The file specification is given an object reference of its own, so that the name tree and the `AF` array share one indirect object rather than each holding a copy, which would leave the copy in the name tree unassociated.
 
 ## internal/pdf — the parser and object model
 

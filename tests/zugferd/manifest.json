@@ -1,0 +1,53 @@
+{
+  "sources": {
+    "ferd-2.5.2-de": {
+      "description": "FeRD, ZUGFeRD 2.5.2 German example package, linked from https://www.ferd-net.de/faqs/zugferd-beispielrechnungen",
+      "url": "https://www.ferd-net.de/fileadmin/user_upload/FeRD/Downloads/ZUGFeRD_2.5.2_DE_examples.zip",
+      "kind": "zip"
+    },
+    "npm-attestwire-en16931-0.14.1": {
+      "description": "Three of the FeRD files, byte for byte, in the test fixtures of the npm package @attestwire/en16931 0.14.1; used when the FeRD site cannot be reached",
+      "url": "https://registry.npmjs.org/@attestwire/en16931/-/en16931-0.14.1.tgz",
+      "sha256": "16b055318952c882cf874ce035247a0e9663cfdc821c02c9b7a1131c15c2133d",
+      "kind": "tgz"
+    }
+  },
+  "files": [
+    {
+      "path": "ferd-2.5.2/MINIMUM_Rechnung_fx.pdf",
+      "sha256": "4d331416500719b338d8f969c8a414c396adce37e21273efdbf59c6a41920712",
+      "from": [
+        {"source": "ferd-2.5.2-de", "member": "0. MINIMUM/MINIMUM_Rechnung/MINIMUM_Rechnung_fx.pdf"},
+        {"source": "npm-attestwire-en16931-0.14.1", "member": "package/fixtures/facturx/facturx-minimum-rechnung.pdf"}
+      ],
+      "profile": "MINIMUM",
+      "invoiceIssues": [],
+      "pdfaIssues": ["objmodel/6"],
+      "note": "The embedded file's CheckSum is the MD5 written as 32 hex characters in a literal string; ISO 32000 asks for the 16 bytes. veraPDF does not check it."
+    },
+    {
+      "path": "ferd-2.5.2/B01_01_Einfach_fx.pdf",
+      "sha256": "3272dd58f4f55f8b5970fe6661c5afcc93398971ee3032559086aa91feb474e7",
+      "from": [
+        {"source": "ferd-2.5.2-de", "member": "2. BASIC/B01_Einfach/B01_01_Einfach_fx.pdf"},
+        {"source": "npm-attestwire-en16931-0.14.1", "member": "package/fixtures/facturx/facturx-basic-einfach.pdf"}
+      ],
+      "profile": "BASIC",
+      "invoiceIssues": ["error:xmp-missing"],
+      "pdfaIssues": [],
+      "note": "The XMP has neither the four fx properties nor their extension schema; Mustang reports the same."
+    },
+    {
+      "path": "ferd-2.5.2/E05_01_Einfach_fx.pdf",
+      "sha256": "a0978983423b7261cea82ed4bea1e7b3062c87521692be83ad52ed27caeb6612",
+      "from": [
+        {"source": "ferd-2.5.2-de", "member": "3. EN16931/E05_Einfach/E05_01_Einfach_fx.pdf"},
+        {"source": "npm-attestwire-en16931-0.14.1", "member": "package/fixtures/facturx/facturx-en16931-einfach.pdf"}
+      ],
+      "profile": "EN 16931",
+      "invoiceIssues": ["error:xmp-missing"],
+      "pdfaIssues": [],
+      "note": "The XMP has neither the four fx properties nor their extension schema; Mustang reports the same."
+    }
+  ]
+}

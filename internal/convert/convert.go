@@ -45,6 +45,9 @@ type Options struct {
 	// ConvertEach. 0 selects the default (runtime.NumCPU). Ignored by the
 	// single-file entry points.
 	Workers int
+	// Invoice, when set, is embedded in the output, which makes it a
+	// ZUGFeRD / Factur-X invoice. Only a PDF/A-3 conversion can embed one.
+	Invoice *Invoice
 }
 
 func (o Options) iterations() int {
@@ -148,6 +151,11 @@ func runWith(ctx context.Context, doc *pdf.Reader, p *pdf.Profile, o Options, rs
 
 	if err := rs.applyPreemptive(&trailer, doc, spec); err != nil {
 		return ConvertResult{}, fmt.Errorf("convert: pre-emptive fixups: %w", err)
+	}
+	if o.Invoice != nil {
+		if err := attachInvoice(&trailer, spec, *o.Invoice); err != nil {
+			return ConvertResult{}, fmt.Errorf("convert: %w", err)
+		}
 	}
 
 	r := &run{ctx: ctx, doc: doc, p: p, o: o, spec: spec, trailer: trailer, objHint: doc.Footprint().Objects}

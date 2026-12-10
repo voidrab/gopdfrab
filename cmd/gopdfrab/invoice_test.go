@@ -1,0 +1,197 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/voidrab/gopdfrab/internal/pdfgen"
+)
+
+// writeInvoiceInputs writes a plain one-page PDF and the repository's sample
+// invoice into a temporary directory and returns their paths.
+func writeInvoiceInputs(t *testing.T) (pdfPath, xmlPath string) {
+	t.Helper()
+	dir := t.TempDir()
+	b := pdfgen.NewBuilder("%PDF-1.7\n%\xe2\xe3\xcf\xd3\n")
+	b.Obj(1, "<< /Type /Catalog /Pages 2 0 R >>")
+	b.Obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+	b.Obj(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> /Contents 4 0 R >>")
+	b.StreamObj(4, "<<", []byte("0 0 1 rg\n50 700 200 50 re f\n"))
+	pdfPath = filepath.Join(dir, "in.pdf")
+	if err := os.WriteFile(pdfPath, b.FinishClassic("<< /Size 5 /Root 1 0 R >>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	xml, err := os.ReadFile("../../testdata/invoice/factur-x-en16931.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	xmlPath = filepath.Join(dir, "invoice.xml")
+	if err := os.WriteFile(xmlPath, xml, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return pdfPath, xmlPath
+}
+
+func TestInvoiceEmbedVerifyExtract(t *testing.T) {
+	ctx := context.Background()
+	pdfPath, xmlPath := writeInvoiceInputs(t)
+	var stdout, stderr bytes.Buffer
+
+	if code := run(ctx, []string{"invoice", "embed", pdfPath, xmlPath}, &stdout, &stderr); code != exitValid {
+		t.Fatalf("embed exit %d\n%s%s", code, stdout.String(), stderr.String())
+	}
+	out := strings.TrimSuffix(pdfPath, ".pdf") + ".invoice.pdf"
+	if !strings.Contains(stdout.String(), "result: conformant") {
+		t.Errorf("embed output:\n%s", stdout.String())
+	}
+
+	stdout.Reset()
+	if code := run(ctx, []string{"invoice", "verify", out}, &stdout, &stderr); code != exitValid {
+		t.Fatalf("verify exit %d\n%s%s", code, stdout.String(), stderr.String())
+	}
+	if !strings.HasPrefix(stdout.String(), "PASS  ") || !strings.Contains(stdout.String(), `profile="EN 16931"`) {
+		t.Errorf("verify output:\n%s", stdout.String())
+	}
+
+	stdout.Reset()
+	if code := run(ctx, []string{"invoice", "verify", "--json", out, pdfPath}, &stdout, &stderr); code != exitInvalid {
+		t.Fatalf("verify --json exit %d, want 1 for the plain PDF\n%s", code, stderr.String())
+	}
+	var rows []invoiceJSON
+	if err := json.Unmarshal(stdout.Bytes(), &rows); err != nil {
+		t.Fatalf("%v\n%s", err, stdout.String())
+	}
+	if len(rows) != 2 || !rows[0].Valid || rows[0].Invoice.FileName != "factur-x.xml" ||
+		rows[1].Valid || rows[1].Issues[0].Code != "no-invoice" {
+		t.Errorf("rows = %+v", rows)
+	}
+	if !strings.Contains(stdout.String(), `"severity": "error"`) {
+		t.Errorf("severity is not spelled out:\n%s", stdout.String())
+	}
+
+	stdout.Reset()
+	if code := run(ctx, []string{"invoice", "extract", "-o", "-", out}, &stdout, &stderr); code != exitValid {
+		t.Fatalf("extract exit %d: %s", code, stderr.String())
+	}
+	want, _ := os.ReadFile(xmlPath)
+	if !bytes.Equal(stdout.Bytes(), want) {
+		t.Error("extracted XML differs from the embedded XML")
+	}
+
+	// Without -o, the embedded name beside the input.
+	stdout.Reset()
+	if code := run(ctx, []string{"invoice", "extract", out}, &stdout, &stderr); code != exitValid {
+		t.Fatalf("extract exit %d: %s", code, stderr.String())
+	}
+	if got, err := os.ReadFile(filepath.Join(filepath.Dir(out), "factur-x.xml")); err != nil || !bytes.Equal(got, want) {
+		t.Errorf("extract to default path: %v", err)
+	}
+
+	// A PDF without an invoice has nothing to extract.
+	if code := run(ctx, []string{"invoice", "extract", "-o", "-", pdfPath}, &stdout, &stderr); code != exitInvalid {
+		t.Errorf("extract from a plain PDF: exit %d", code)
+	}
+}
+
+func TestInvoiceUsageErrors(t *testing.T) {
+	ctx := context.Background()
+	pdfPath, xmlPath := writeInvoiceInputs(t)
+	for _, args := range [][]string{
+		{"invoice"},
+		{"invoice", "bogus"},
+		{"invoice", "verify"},
+		{"invoice", "extract"},
+		{"invoice", "embed", pdfPath},
+		{"invoice", "embed", "-o", "x.pdf", pdfPath, xmlPath, "y.pdf"},
+		{"invoice", "embed", pdfPath, pdfPath},                                 // not XML
+		{"invoice", "embed", "--relationship", "Supplement", pdfPath, xmlPath}, // refused
+		{"invoice", "embed", pdfPath, filepath.Join(t.TempDir(), "missing.xml")},
+		{"invoice", "verify", filepath.Join(t.TempDir(), "missing.pdf")},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := run(ctx, args, &stdout, &stderr); code != exitError {
+			t.Errorf("%v: exit %d, want %d\n%s%s", args, code, exitError, stdout.String(), stderr.String())
+		}
+	}
+	var stdout bytes.Buffer
+	if code := run(ctx, []string{"invoice", "help"}, &stdout, &stdout); code != exitValid || !strings.Contains(stdout.String(), "embed") {
+		t.Errorf("help: exit %d\n%s", code, stdout.String())
+	}
+}
+
+// TestInvoiceCommandBranches covers the reports and failures the round trip
+// does not reach.
+func TestInvoiceCommandBranches(t *testing.T) {
+	ctx := context.Background()
+	pdfPath, xmlPath := writeInvoiceInputs(t)
+	dir := filepath.Dir(pdfPath)
+	nowhere := filepath.Join(dir, "missing-dir", "x")
+	var stdout, stderr bytes.Buffer
+	runCode := func(args ...string) int {
+		stdout.Reset()
+		stderr.Reset()
+		return run(ctx, args, &stdout, &stderr)
+	}
+
+	// embed with the output as third argument, as JSON.
+	out := filepath.Join(dir, "third.pdf")
+	if code := runCode("invoice", "embed", "--json", pdfPath, xmlPath, out); code != exitValid || !strings.Contains(stdout.String(), `"valid": true`) {
+		t.Fatalf("embed --json: exit %d\n%s%s", code, stdout.String(), stderr.String())
+	}
+	if code := runCode("invoice", "embed", pdfPath, xmlPath, nowhere); code != exitError {
+		t.Errorf("embed into a missing directory: exit %d", code)
+	}
+
+	// verify in text: a FAIL with invoice and PDF/A issues, and an ERROR.
+	notPDF := filepath.Join(dir, "not.pdf")
+	os.WriteFile(notPDF, []byte("not a pdf"), 0o644)
+	if code := runCode("invoice", "verify", pdfPath, notPDF); code != exitError {
+		t.Errorf("verify: exit %d", code)
+	}
+	for _, want := range []string{"FAIL  " + pdfPath, "error   no-invoice", "pdfa3b: issues=", "ERROR " + notPDF} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Errorf("verify output lacks %q:\n%s", want, stdout.String())
+		}
+	}
+	if code := run(ctx, []string{"invoice", "verify", "--json", out}, errWriter{}, &stderr); code != exitError {
+		t.Errorf("verify --json to a failing writer: exit %d", code)
+	}
+
+	// extract failures.
+	if code := runCode("invoice", "extract", notPDF); code != exitError {
+		t.Errorf("extract from a non-PDF: exit %d", code)
+	}
+	if code := runCode("invoice", "extract", "-o", nowhere, out); code != exitError {
+		t.Errorf("extract into a missing directory: exit %d", code)
+	}
+	if code := run(ctx, []string{"invoice", "extract", "-o", "-", out}, errWriter{}, &stderr); code != exitError {
+		t.Errorf("extract to a failing writer: exit %d", code)
+	}
+	broken := filepath.Join(dir, "broken.pdf")
+	os.WriteFile(broken, brokenInvoicePDF(), 0o644)
+	if code := runCode("invoice", "extract", broken); code != exitError || !strings.Contains(stderr.String(), "factur-x.xml") {
+		t.Errorf("extract an undecodable invoice: exit %d: %s", code, stderr.String())
+	}
+
+	for _, sub := range []string{"verify", "extract", "embed"} {
+		if code := runCode("invoice", sub, "--bogus"); code != exitError {
+			t.Errorf("%s --bogus: exit %d", sub, code)
+		}
+	}
+}
+
+// brokenInvoicePDF holds a factur-x.xml whose stream does not decode.
+func brokenInvoicePDF() []byte {
+	b := pdfgen.NewBuilder("%PDF-1.7\n%\xe2\xe3\xcf\xd3\n")
+	b.Obj(1, "<< /Type /Catalog /Pages 2 0 R /AF [5 0 R] >>")
+	b.Obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+	b.Obj(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>")
+	b.StreamObj(4, "<< /Type /EmbeddedFile /Filter /FlateDecode", []byte("not deflate"))
+	b.Obj(5, "<< /Type /Filespec /F (factur-x.xml) /UF (factur-x.xml) /EF << /F 4 0 R >> >>")
+	return b.FinishClassic("<< /Size 6 /Root 1 0 R >>")
+}
