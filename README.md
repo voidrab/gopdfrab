@@ -2,17 +2,15 @@
 
 # gopdfrab
 
-**A Go library and CLI for PDF/A and ZUGFeRD / Factur-X e-invoices.**<br>
-Check PDFs against PDF/A, fix the ones that fail, and turn a PDF and its invoice XML into an e-invoice.
-No JVM, no network calls, one binary.
+**A Go library and command-line tool for PDF/A and ZUGFeRD / Factur-X electronic invoices**
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/voidrab/gopdfrab.svg)](https://pkg.go.dev/github.com/voidrab/gopdfrab)
 [![codecov](https://codecov.io/gh/voidrab/gopdfrab/branch/main/graph/badge.svg)](https://codecov.io/gh/voidrab/gopdfrab)
 [![Mentioned in Awesome Go](https://awesome.re/mentioned-badge.svg)](https://github.com/avelino/awesome-go)
 
-[Website & docs](https://gopdfrab.voidrab.com) ·
-[Convert in your browser](https://gopdfrab.voidrab.com/convert) ·
-[Validate in your browser](https://gopdfrab.voidrab.com/validate) ·
+[Website and documentation](https://gopdfrab.voidrab.com) ·
+[Convert in the browser](https://gopdfrab.voidrab.com/convert) ·
+[Validate in the browser](https://gopdfrab.voidrab.com/validate) ·
 [PDF/A error reference](https://gopdfrab.voidrab.com/pdfa-errors) ·
 [Benchmarks](https://gopdfrab.voidrab.com/benchmarks)
 
@@ -20,49 +18,58 @@ No JVM, no network calls, one binary.
 
 ---
 
-## What it does
+gopdfrab verifies PDF documents against the PDF/A archiving standard and
+converts documents that do not conform. It also reads, verifies and creates
+ZUGFeRD and Factur-X electronic invoices, which are PDF/A-3 documents with the
+invoice data embedded as XML. It is written in pure Go, with
+[klauspost/compress](https://github.com/klauspost/compress) as its only
+dependency, and is available as a library, a command-line tool, a container image, a
+GitHub Action, two WebAssembly builds and an npm package.
 
-- Verifies and converts PDF/A-1b, PDF/A-2b and PDF/A-3b. gopdfrab passes the
-  Isartor test suite and the veraPDF suites for all three.
-- Handles ZUGFeRD and Factur-X, the PDF/A-3 invoices used for EN 16931
-  e-invoicing in Germany and France. You can pull the XML out of an invoice,
-  check that the invoice is put together correctly, or build one from any PDF
-  and its XML. ZUGFeRD 1.0, 2.0 and 2.1+ / Factur-X all work, XRECHNUNG
-  included.
-- Fixes what it can instead of just listing problems. Fonts, colour, metadata,
-  annotations and embedded files are repaired in place. A page is only
-  rasterized when nothing else works, and the result tells you what was lost.
-- Works on plain PDFs too: structure checks and repairs against the
+## Features
+
+- Verification and conversion for PDF/A-1b, PDF/A-2b and PDF/A-3b. gopdfrab
+  passes the Isartor test suite and the veraPDF test suites for all three
+  levels.
+- Support for ZUGFeRD 1.0, ZUGFeRD 2.0 and Factur-X / ZUGFeRD 2.1 and later,
+  including the XRECHNUNG profile. These formats are used for EN 16931
+  electronic invoicing in Germany and France. gopdfrab extracts the embedded
+  invoice XML, checks the invoice container and its metadata, and creates a
+  conformant invoice from any PDF and its XML.
+- Conversion repairs fonts, colour spaces, metadata, annotations and embedded
+  files in place and rasterizes a page only when no other repair is possible.
+  Each conversion reports which content could not be carried over.
+- Structural verification and repair of plain PDF files against the
   [Arlington PDF Model](https://github.com/pdf-association/arlington-pdf-model),
-  decryption (RC4 40/128, AES-128, AES-256), page rendering, text positions and
-  links.
-- Checks digital signatures offline: integrity, signer trust, timestamps,
-  embedded revocation data, and edits made after signing.
-- Ships as a Go library, a CLI, a container image, a GitHub Action, two
-  WebAssembly builds and an npm package. On batches it's about 20 times faster
-  than veraPDF ([numbers below](#performance)).
+  decryption (RC4 40/128, AES-128 and AES-256), page rendering, and extraction
+  of text positions and links.
+- Offline verification of digital signatures, covering integrity, signer
+  trust, timestamps, embedded revocation data and changes made after signing.
 
-The API has been stable since 1.0; [CHANGELOG.md](CHANGELOG.md) explains the
-versioning rules. PDF/A-2u, PDF/A-3u and PDF/A-4 are next.
+The API has been stable since version 1.0, and [CHANGELOG.md](CHANGELOG.md)
+describes the versioning policy. Support for PDF/A-2u, PDF/A-3u and PDF/A-4 is
+planned next.
 
 ## Contents
 
-- [Install](#install)
+- [Installation](#installation)
 - [Quick start](#quick-start)
-- [Electronic invoices: ZUGFeRD and Factur-X](#electronic-invoices-zugferd-and-factur-x)
+- [Electronic invoices with ZUGFeRD and Factur-X](#electronic-invoices-with-zugferd-and-factur-x)
 - [Command-line tool](#command-line-tool)
 - [Library guide](#library-guide)
 - [Profiles and checks](#profiles-and-checks)
 - [WebAssembly, npm and CI](#webassembly-npm-and-ci)
 - [Performance](#performance)
-- [Contributing](#contributing) · [Security](#security) · [License](#license)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
 
-## Install
+## Installation
 
-| Where                 | How                                                                                                |
+| Platform              | Command or source                                                                                  |
 | --------------------- | -------------------------------------------------------------------------------------------------- |
 | Go library            | `go get github.com/voidrab/gopdfrab`                                                               |
-| Go CLI                | `go install github.com/voidrab/gopdfrab/cmd/gopdfrab@latest`                                       |
+| Go command-line tool  | `go install github.com/voidrab/gopdfrab/cmd/gopdfrab@latest`                                       |
 | Linux, macOS, Windows | an archive from the [releases](https://github.com/voidrab/gopdfrab/releases), with `checksums.txt` |
 | Homebrew (macOS)      | `brew install --cask voidrab/tap/gopdfrab`                                                         |
 | Scoop (Windows)       | `scoop bucket add voidrab https://github.com/voidrab/scoop-bucket` then `scoop install gopdfrab`    |
@@ -70,16 +77,17 @@ versioning rules. PDF/A-2u, PDF/A-3u and PDF/A-4 are next.
 
 ## Quick start
 
-From the command line:
+The following commands verify a directory of PDF files, convert a file to
+PDF/A-2b, and create and then verify an electronic invoice.
 
 ```bash
-gopdfrab verify docs/                              # check every PDF under a directory against PDF/A-1b
-gopdfrab convert --profile pdfa2b in.pdf out.pdf   # rewrite a PDF as PDF/A-2b
-gopdfrab invoice embed in.pdf invoice.xml out.pdf  # make a ZUGFeRD / Factur-X invoice
-gopdfrab invoice verify out.pdf                    # check it
+gopdfrab verify docs/                              # verify every PDF in a directory against PDF/A-1b
+gopdfrab convert --profile pdfa2b in.pdf out.pdf   # convert a PDF to PDF/A-2b
+gopdfrab invoice embed in.pdf invoice.xml out.pdf  # create a ZUGFeRD / Factur-X invoice
+gopdfrab invoice verify out.pdf                    # verify the invoice
 ```
 
-From Go:
+The same verification and conversion in Go looks like this.
 
 ```go
 res, err := gopdfrab.Verify("report.pdf", gopdfrab.PDFA2B)
@@ -96,103 +104,105 @@ defer cr.Close()
 err = cr.Save("report.pdfa.pdf") // atomic write
 ```
 
-## Electronic invoices: ZUGFeRD and Factur-X
+## Electronic invoices with ZUGFeRD and Factur-X
 
-A ZUGFeRD or Factur-X invoice is an ordinary-looking PDF/A-3 file with the
-invoice data attached as XML (UN/CEFACT Cross Industry Invoice, or CII). People
-read the PDF; accounting software reads the XML. The attachment has a fixed
-name and the XMP metadata points to it. ZUGFeRD 2.1 and later are the same
-format as Factur-X, and gopdfrab reads the older ZUGFeRD 1.0 and 2.0 as well.
+A ZUGFeRD or Factur-X invoice is a PDF/A-3 document with the invoice data
+attached as UN/CEFACT Cross Industry Invoice (CII) XML. The PDF is the
+human-readable invoice, and the XML is processed by accounting software. The
+attachment has a fixed file name and is declared in the document's XMP
+metadata. ZUGFeRD 2.1 and later are identical to Factur-X, and gopdfrab also
+reads the earlier ZUGFeRD 1.0 and 2.0 formats.
 
 ```go
-// Make one: any PDF plus its XML becomes a PDF/A-3b invoice.
+// Create an invoice from any PDF and its XML.
 cr, err := gopdfrab.ConvertInvoice("invoice.pdf", gopdfrab.Invoice{XML: xml}) // or ConvertInvoiceBytes, doc.ConvertInvoice
 
-// Check one: PDF/A-3b plus the invoice container rules.
+// Verify an invoice against PDF/A-3b and the invoice container rules.
 res, err := gopdfrab.VerifyInvoice(path) // or VerifyInvoiceBytes, doc.VerifyInvoice
-fmt.Println(res.Valid, res.PDFA.Valid)   // a conformant invoice; PDF/A-3b on its own
+fmt.Println(res.Valid, res.PDFA.Valid)   // a conformant invoice; PDF/A-3b conformance alone
 for _, iss := range res.Issues {
     fmt.Println(iss.Severity, iss.Code, iss.Message) // e.g. error xmp-file-name ...
 }
 
-// Read one.
+// Read the embedded invoice.
 inv, err := doc.Invoice() // ErrNoInvoice when there is none
 fmt.Println(inv.FileName, inv.Flavor, inv.Profile, inv.ID) // factur-x.xml, Factur-X / ZUGFeRD 2.1+, EN 16931, INV-1
 os.WriteFile("invoice.xml", inv.XML, 0o644)
 ```
 
 ```bash
-gopdfrab invoice verify invoices/                  # PASS/FAIL per file, with invoice and PDF/A-3b issues
-gopdfrab invoice extract -o invoice.xml in.pdf     # write out the embedded XML (-o - for stdout)
-gopdfrab invoice embed in.pdf invoice.xml out.pdf  # make a PDF/A-3b invoice
+gopdfrab invoice verify invoices/                  # PASS or FAIL per file, with invoice and PDF/A-3b issues
+gopdfrab invoice extract -o invoice.xml in.pdf     # write the embedded XML to a file (-o - for stdout)
+gopdfrab invoice embed in.pdf invoice.xml out.pdf  # create a PDF/A-3b invoice
 ```
 
-### Making an invoice
+### Creating an invoice
 
-`ConvertInvoice` converts the PDF to PDF/A-3b and attaches the XML. If the PDF
-already has an invoice attached, the new one replaces it. Most settings come
-from the guideline in the XML, so you usually only pass the XML:
+`ConvertInvoice` converts the PDF to PDF/A-3b and attaches the XML. An invoice
+that the document already contains is replaced. The values that the
+specifications prescribe are taken from the guideline identifier in the XML,
+so in most cases only the XML has to be passed. These values are the profile
+(MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED or XRECHNUNG), the file name
+(`factur-x.xml`, or `xrechnung.xml` for XRECHNUNG), the `AFRelationship` and
+the four XMP properties with their extension schema. The relationship defaults
+to `Data`, which is the value used in the official FeRD samples, and
+`Alternative` and `Source` are also permitted.
 
-- the profile (MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED or XRECHNUNG)
-- the file name: `factur-x.xml`, or `xrechnung.xml` for XRECHNUNG
-- the `AFRelationship`: `Data`, as FeRD's own samples have it; `Alternative` and
-  `Source` are also allowed
-- the four XMP properties, with their extension schema
+Each of these values can be overridden through the fields of `Invoice`. A
+value that contradicts the XML or the specification is rejected with an error
+that matches `ErrInvalidInvoice`. The remaining XMP metadata of the document
+is preserved.
 
-You can override any of these through the `Invoice` fields. If a value
-contradicts the XML or the spec, you get an error matching `ErrInvalidInvoice`.
-The rest of the document's XMP metadata is left alone.
-
-On the command line, `invoice embed` has `--profile`, `--relationship` and
-`--name` for anything the XML doesn't settle, and the same `--dpi`,
-`--max-iterations`, `--json` and `--detail` as `convert`. All `invoice`
+On the command line, `invoice embed` accepts `--profile`, `--relationship` and
+`--name` for values that the XML does not determine, as well as the `--dpi`,
+`--max-iterations`, `--json` and `--detail` flags of `convert`. All `invoice`
 subcommands accept `--password`.
 
-### Checking an invoice
+### Verifying an invoice
 
-`VerifyInvoice` checks the file against PDF/A-3b (the result is in `res.PDFA`)
-and against the ZUGFeRD / Factur-X rules for the attachment and metadata. Each
-problem comes back as an `InvoiceIssue` with a `Code` that won't change between
-releases:
+`VerifyInvoice` checks the document against PDF/A-3b, with the result in
+`res.PDFA`, and against the ZUGFeRD and Factur-X rules for the attachment and
+its metadata. Each problem is reported as an `InvoiceIssue` with a `Code` that
+remains stable across releases.
 
 | Code                                                                           | Rule                                                                                  |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| `no-invoice`, `several-invoices`                                               | one embedded file is named as an invoice                                              |
+| `no-invoice`, `several-invoices`                                               | exactly one embedded file is named as an invoice                                      |
 | `not-associated`, `relationship`                                               | it is in the catalog's `AF` array, with `AFRelationship` Data, Source or Alternative  |
-| `mime-type`, `file-name`, `flavor-mismatch`                                    | it is `text/xml` or `application/xml`, named as its generation names it               |
-| `xml-malformed`, `xml-root`, `guideline`, `invoice-unreadable`                 | it is CII XML whose guideline names a profile                                         |
-| `pdfa-part`, `xmp-missing`, `xmp-undeclared`, `xmp-flavor`, `xmp-malformed`    | the XMP claims PDF/A-3 and declares the invoice properties                            |
-| `xmp-document-type`, `xmp-file-name`, `xmp-version`, `xmp-conformance-level`   | the properties agree with the embedded file                                           |
+| `mime-type`, `file-name`, `flavor-mismatch`                                    | it is `text/xml` or `application/xml` and has the name its format version requires    |
+| `xml-malformed`, `xml-root`, `guideline`, `invoice-unreadable`                 | it is CII XML whose guideline identifies a profile                                    |
+| `pdfa-part`, `xmp-missing`, `xmp-undeclared`, `xmp-flavor`, `xmp-malformed`    | the XMP declares PDF/A-3 and the invoice properties                                   |
+| `xmp-document-type`, `xmp-file-name`, `xmp-version`, `xmp-conformance-level`   | the properties match the embedded file                                                |
 
-Issues come in two severities. An `InvoiceWarning` is something readers put up
-with, like a second invoice or a file name in the wrong case. Only an
-`InvoiceError` makes `Valid` false.
+An `InvoiceWarning` describes a deviation that readers tolerate, such as a
+second invoice or a file name in the wrong case. Only an `InvoiceError` causes
+`Valid` to be false.
 
-Note that gopdfrab checks how the invoice is packaged, not what it says.
-Whether the totals add up and the EN 16931 or XRechnung business rules hold is
-a job for a Schematron validator such as Mustang or the KoSIT validator.
+gopdfrab checks the structure of the invoice container but not the content of
+the invoice. Arithmetic and the EN 16931 and XRechnung business rules are
+checked by Schematron validators such as Mustang or the KoSIT validator.
 
-The tests run against the official FeRD sample invoices.
+The official FeRD sample invoices serve as a test corpus.
 `scripts/fetch-zugferd-samples.sh` downloads them into `tests/zugferd/` and
-checks their hashes; `tests/zugferd/manifest.json` records what gopdfrab should
-say about each one, and each is also run through `ConvertInvoice`. FeRD doesn't
-publish the samples under a licence, so they're downloaded rather than checked
-in.
+verifies their hashes, and `tests/zugferd/manifest.json` records the expected
+result for each sample. The tests also convert each sample with
+`ConvertInvoice`. Because FeRD publishes the samples without a licence, they
+are downloaded at test time and not stored in the repository.
 
 ## Command-line tool
 
 ```bash
-gopdfrab verify docs/                     # verify every PDF under a directory
+gopdfrab verify docs/                     # verify every PDF in a directory
 gopdfrab verify --json report.pdf         # machine-readable output
-gopdfrab convert in.pdf out.pdf           # rewrite towards PDF/A-1b
-gopdfrab convert --profile pdfa2b in.pdf  # or towards PDF/A-2b
-gopdfrab convert --dpi 300 in.pdf         # tune the raster fallback
+gopdfrab convert in.pdf out.pdf           # convert to PDF/A-1b
+gopdfrab convert --profile pdfa2b in.pdf  # convert to PDF/A-2b
+gopdfrab convert --dpi 300 in.pdf         # set the resolution of the raster fallback
 ```
 
 The subcommands are `verify`, `convert`, `invoice`, `version` and `help`. The
-exit code is `0` for conformant, `1` for non-conformant and `2` for an error.
-`verify` walks directories recursively, and its output is easy to parse from a
-script:
+exit code is `0` for a conformant file, `1` for a non-conformant file and `2`
+for an error. `verify` searches directories recursively and prints its results
+in a format that scripts can parse.
 
 ```text
 profile: pdfa1b
@@ -207,13 +217,13 @@ ERROR docs/broken.pdf
 summary: pass=1 fail=1 error=1 files=3
 ```
 
-Each issue line rolls up every report of the same check and message: the
-clause/subclause, how often it was reported, on which pages (`doc` means the
-document as a whole), and on how many objects. Use `--detail` to get one line
-per page and object, or `--json` to get every single occurrence. `convert`
-prints the profile, input, output and number of iterations, then any pages it
-rasterized, features it dropped and objects it lost, and finally either
-`result: conformant` or the issues it couldn't fix.
+Each issue line combines all reports of the same check and message. It shows
+the clause and subclause, the number of reports, the affected pages (`doc` for
+the document level) and the number of distinct objects. With `--detail` the
+output contains one line per page and object, and `--json` lists every
+occurrence. `convert` prints the profile, the input and output paths and the
+number of iterations, followed by any rasterized pages, removed features and
+lost objects, and finally `result: conformant` or the issues that remain.
 
 | Flag                | Meaning                                                                                 |
 | ------------------- | --------------------------------------------------------------------------------------- |
@@ -233,8 +243,9 @@ rasterized, features it dropped and objects it lost, and finally either
 go get github.com/voidrab/gopdfrab
 ```
 
-This covers the common cases. For everything else, see the
-[API docs on pkg.go.dev](https://pkg.go.dev/github.com/voidrab/gopdfrab).
+This guide describes the most common uses of the library. The complete API
+reference is available on
+[pkg.go.dev](https://pkg.go.dev/github.com/voidrab/gopdfrab).
 
 ### Verifying
 
@@ -251,10 +262,10 @@ if !res.Valid {
 }
 ```
 
-`VerifyAll(paths, profile)` verifies a batch concurrently. It returns one
-`FileResult` per path, each with `Path`, `Result` and `Err`.
+`VerifyAll(paths, profile)` verifies several files concurrently and returns
+one `FileResult` per path, each with the fields `Path`, `Result` and `Err`.
 
-To work with one file repeatedly, open it as a `Document`:
+A file that is used repeatedly can be opened as a `Document`.
 
 ```go
 doc, err := gopdfrab.Open(path) // or OpenBytes(data)
@@ -273,14 +284,15 @@ info, err := doc.Metadata()                  // Info dictionary entries
 xmp, err := doc.XMPMetadata()                // raw XMP packet, as UTF-8
 ```
 
-If you only need to verify, import `github.com/voidrab/gopdfrab/verify`
-instead. It has the same verification API (invoices included) but leaves the
-converter out, which more than halves the size of a WebAssembly build.
+Programs that only verify documents can import
+`github.com/voidrab/gopdfrab/verify` instead. This package provides the same
+verification API, including invoice verification, but does not include the
+converter, which reduces the size of a WebAssembly build by more than half.
 
 ### Inspecting issues
 
-Every `PDFError` knows which `Check` raised it, which page it's on and what
-the messages were. `Result` has helpers to group them:
+Each `PDFError` provides the `Check` that reported it, the page it was found
+on and its messages, and `Result` offers methods to group the issues.
 
 ```go
 for _, issue := range res.Issues {
@@ -295,13 +307,13 @@ res.IssuesByCheck()        // map[Check][]PDFError
 res.IssuesOnPage(1)        // 0 = document-level
 ```
 
-`Result`, `PDFError` and `Check` marshal to a stable JSON shape.
+`Result`, `PDFError` and `Check` are serialized to a stable JSON format.
 
 ### Converting
 
-`Convert` rewrites a PDF so it conforms. It applies a set of fixes up front,
-then loops between verifying and fixing, and only rasterizes a page when
-nothing else works.
+`Convert` produces a PDF/A-conformant copy of a document. It first applies a
+set of standard repairs and then alternates between verification and targeted
+repairs. A page is rasterized only when it cannot be repaired in any other way.
 
 ```go
 cr, err := gopdfrab.Convert(path, gopdfrab.PDFA1B) // or ConvertBytes, doc.Convert
@@ -320,26 +332,27 @@ for _, iss := range cr.Residual() { // issues nothing could repair
 }
 ```
 
-`ConvertAll(paths, profile)` converts a batch concurrently. If the batch is
-too big to keep every output in memory, use `ConvertEach`: it hands each result
-to your callback as soon as it's ready and closes it afterwards. Return an
-error from the callback to stop the batch.
+`ConvertAll(paths, profile)` converts several files concurrently. For batches
+that are too large to keep all results in memory, `ConvertEach` passes each
+result to a callback as soon as it is complete and closes it afterwards. The
+batch stops when the callback returns an error.
 
-### What a conversion lost
+### Content lost in conversion
 
-A file can pass PDF/A and still look different from the original, so the
-result tells you what was lost separately from `cr.Result.Valid`:
+A document can conform to PDF/A and still differ visually from the original.
+For this reason the result reports lost content separately from
+`cr.Result.Valid`.
 
-- `cr.RasterizedPages` lists the pages rebuilt as an image, and `cr.RasterDrops`
-  lists what the rasterizer could not draw on them.
-- `cr.LostObjects` lists content that could not be carried over at all:
-  - an unresolvable object or an undecodable stream
-  - an embedded file or annotation the level forbids
-  - a layer the document hides
-  - a digital signature, which rewriting the file invalidates at every level
-- `Options.CheckFidelity` renders the input and the output with the same
-  rasterizer and fills `cr.Fidelity` with a per-page comparison. `Blanked()`
-  flags a page that lost its content.
+- `cr.RasterizedPages` lists the pages that were replaced by an image, and
+  `cr.RasterDrops` lists the elements that the rasterizer could not draw on
+  those pages.
+- `cr.LostObjects` lists content that could not be carried over, such as
+  unresolvable objects, streams that cannot be decoded, embedded files or
+  annotations that the PDF/A level does not permit, hidden layers, and digital
+  signatures, which become invalid when the file is rewritten.
+- With `Options.CheckFidelity`, the input and the output are rendered with the
+  same rasterizer and compared page by page in `cr.Fidelity`. `Blanked()`
+  reports a page that has lost its content.
 
 ```go
 cr, _ := gopdfrab.ConvertContext(ctx, path, gopdfrab.PDFA1B,
@@ -353,15 +366,13 @@ for _, pf := range cr.Fidelity {
 
 ### Options, cancellation and limits
 
-Each entry point has a `…Context` version that takes a `context.Context` and an
-`Options` value:
-
-- `VerifyContext`, `VerifyBytesContext`, `VerifyAllContext`
-- `ConvertContext`, `ConvertBytesContext`, `ConvertAllContext`, `ConvertEachContext`
-- `VerifyInvoiceContext`, `VerifyInvoiceBytesContext`
-- `ConvertInvoiceContext`, `ConvertInvoiceBytesContext`
-
-A zero `Options` gives you the defaults.
+Each entry point has a variant with the suffix `Context` that accepts a
+`context.Context` and an `Options` value. These variants are `VerifyContext`,
+`VerifyBytesContext`, `VerifyAllContext`, `ConvertContext`,
+`ConvertBytesContext`, `ConvertAllContext`, `ConvertEachContext`,
+`VerifyInvoiceContext`, `VerifyInvoiceBytesContext`, `ConvertInvoiceContext`
+and `ConvertInvoiceBytesContext`. The zero value of `Options` selects the
+defaults.
 
 ```go
 cr, err := gopdfrab.ConvertContext(ctx, path, gopdfrab.PDFA1B, gopdfrab.Options{
@@ -372,21 +383,21 @@ cr, err := gopdfrab.ConvertContext(ctx, path, gopdfrab.PDFA1B, gopdfrab.Options{
 })
 ```
 
-`Password` applies when the file is opened; for a `Document`, use
-`OpenWithPassword` or `OpenBytesWithPassword`. Cancellation is checked between
-fix iterations and raster passes, and the batch forms stop dispatching new
-files.
+`Password` is used when the file is opened. For a `Document`, use
+`OpenWithPassword` or `OpenBytesWithPassword` instead. Cancellation is checked
+between repair iterations and raster passes, and the batch functions stop
+starting new files once the context is cancelled.
 
-To protect against decompression bombs, a single stream won't decode to more
-than 256 MB by default. The limits apply to the whole process, so set them once
-at startup, for example
-`gopdfrab.SetLimits(gopdfrab.Limits{MaxDecodedStreamBytes: 512 << 20})`.
-Setting a field to zero restores its default. `CurrentLimits` and
+As a protection against decompression bombs, a single stream is decoded to at
+most 256 MB by default. The limits apply to the whole process and are set once
+at startup, for example with
+`gopdfrab.SetLimits(gopdfrab.Limits{MaxDecodedStreamBytes: 512 << 20})`. A
+field set to zero restores its default, and `CurrentLimits` and
 `DefaultLimits` return the values in effect.
 
 ### Errors and damaged files
 
-Failures can be matched with `errors.Is`:
+The following errors can be matched with `errors.Is`.
 
 | Error                           | Meaning                                                                      |
 | ------------------------------- | ---------------------------------------------------------------------------- |
@@ -397,14 +408,13 @@ Failures can be matched with `errors.Is`:
 | `gopdfrab.ErrUnresolvableGraph` | `Convert` could not resolve the object graph, so no output was produced      |
 | `gopdfrab.ErrInternal`          | a defect in gopdfrab, recovered from a panic; please report it with the file |
 
-Smaller problems don't stop the run: they show up as issues and the remaining
-checks carry on. If a conversion had to drop an object, it will never report
-itself as valid.
+Less severe damage does not cause the document to fail. It is reported as an
+issue, and all other checks are still performed. A conversion that had to
+remove an object never reports its result as valid.
 
 ### Rendering pages
 
-If you're building a viewer, a `Document` also lets you get at individual
-pages:
+For use in a viewer, a `Document` provides access to individual pages.
 
 ```go
 n, err := doc.Pages()       // walks the page tree; PageCount trusts /Count
@@ -418,13 +428,14 @@ glyphs, err := page.Glyphs(ctx) // each character with its box, for selection an
 links, err := page.Links(ctx)   // URI links and links to pages, with their boxes
 ```
 
-Positions are in points, measured from the top-left of the page as displayed.
-Cancelling the context stops a render quickly. Decoded images (up to 64 MB) and
-glyph outlines are cached between renders.
+Positions are given in points from the top-left corner of the displayed page.
+A render stops shortly after its context is cancelled. Decoded images, up to
+64 MB, and glyph outlines are cached between renders.
 
 ### Checking signatures
 
-`Signatures` finds the signed signature fields and checks each one:
+`Signatures` reads the signed signature fields of a document and checks each
+of them.
 
 ```go
 sigs, err := doc.Signatures(ctx, gopdfrab.SignatureOptions{}) // nil Roots: the system's
@@ -436,39 +447,38 @@ for _, s := range sigs {
 }
 ```
 
-`Status` is the worst result among the checks:
+`Status` is the most severe result among the individual checks.
 
-| Status                 | When                                                                                       |
-| ---------------------- | ------------------------------------------------------------------------------------------ |
-| `SignatureInvalid`     | the signed bytes or the signature value do not match, or the signer's certificate was revoked |
-| `SignatureUnsupported` | the signature could not be checked                                                         |
-| `SignatureModified`    | the document was changed after signing, by more than further signatures and their validation data |
-| `SignatureUntrusted`   | the signer's certificate does not chain to a trusted root at the signing time             |
-| `SignatureValid`       | none of the above                                                                          |
+| Status                 | Condition                                                                                          |
+| ---------------------- | -------------------------------------------------------------------------------------------------- |
+| `SignatureInvalid`     | the signed bytes or the signature value do not match, or the signer's certificate was revoked      |
+| `SignatureUnsupported` | the signature could not be checked                                                                 |
+| `SignatureModified`    | the document was changed after signing, beyond further signatures and their validation data        |
+| `SignatureUntrusted`   | the signer's certificate does not chain to a trusted root at the time of signing                   |
+| `SignatureValid`       | none of the above                                                                                  |
 
-`Widgets` tells you where each field appears on the page, as a box like a
-link's. Use `SignatureOptions.ExtraRoots` to add trust anchors that are tried
-after `Roots`. That's useful for the qualified authorities on the EU trusted
-lists, which aren't in the operating system's store of web certificates. They
-don't have to be self-signed.
+`Widgets` returns the position of each field on its page as a box, in the same
+form as for links. `SignatureOptions.ExtraRoots` adds trust anchors that are
+tried after `Roots`. This is intended for certificates such as the qualified
+authorities of the EU trusted lists, which are not part of the operating
+system's certificate store. These certificates do not need to be self-signed.
 
-Nothing goes online. Revocation is only checked against the CRLs and OCSP
-responses already in the document, in its signatures or its document security
-store. Supported signature formats:
-
-- `adbe.pkcs7.detached`, `adbe.pkcs7.sha1` and `ETSI.CAdES.detached`
-- `ETSI.RFC3161` document timestamps
-
-with RSA (PKCS #1 v1.5 or PSS), ECDSA or Ed25519 keys.
+The checks are performed without network access. Revocation is checked only
+against the CRLs and OCSP responses contained in the document, either in its
+signatures or in its document security store. The supported signature formats
+are `adbe.pkcs7.detached`, `adbe.pkcs7.sha1`, `ETSI.CAdES.detached` and
+`ETSI.RFC3161` document timestamps, signed with RSA (PKCS #1 v1.5 or PSS),
+ECDSA or Ed25519.
 
 ### Substitute fonts
 
-When a PDF uses a font without embedding it, gopdfrab falls back to bundled
-substitutes for rendering and embeds them when converting. They are Liberation
-Sans, Serif and Mono plus two Noto symbol fonts, about 3.1 MB compressed, and
-they're built in by default. Build with the `gopdfrab_nofonts` tag to leave them
-out and load them yourself only when needed, which is handy for a WebAssembly
-build served over the network:
+When a document uses fonts that are not embedded, gopdfrab uses bundled
+substitute fonts for rendering and embeds them during conversion. The bundled
+fonts are Liberation Sans, Serif and Mono and two Noto symbol fonts, with a
+compressed size of about 3.1 MB. They are included by default. A build with
+the `gopdfrab_nofonts` tag excludes them, so that a program can load them only
+when a document requires one, for example a WebAssembly build that is served
+over the network.
 
 ```go
 // name is one of gopdfrab.FontFiles(), as in internal/fontsubst/fonts;
@@ -477,17 +487,18 @@ gopdfrab.SetFontSource(func(name string) ([]byte, error) { return fetch("fonts/"
 err := gopdfrab.PreloadFonts() // optional: load them all now
 ```
 
-If a font can't be loaded, rendering just skips the glyphs that needed it.
-Conversion loads all fonts up front and fails if any of them can't be loaded.
+If a font cannot be loaded, rendering omits the glyphs that require it. A
+conversion loads all fonts in advance and fails if one of them cannot be
+loaded.
 
 ## Profiles and checks
 
-There are five built-in profiles: `PDFA1B`, `Legacy1B`, `PDFA2B`, `PDFA3B` and
-`PDF`. On the command line, `--profile` calls them `pdfa1b`, `legacy1b`,
-`pdfa2b`, `pdfa3b` and `pdf` (see `ProfileByName`, `Profiles` and
-`Profile.Name`). `Legacy1B` matches the verdicts of the older Isartor suite.
-Profiles are immutable, so `AddCheck`, `RemoveCheck` and `Clear` return a
-modified copy.
+gopdfrab provides five predefined profiles, `PDFA1B`, `Legacy1B`, `PDFA2B`,
+`PDFA3B` and `PDF`. The `--profile` flag of the command-line tool refers to
+them as `pdfa1b`, `legacy1b`, `pdfa2b`, `pdfa3b` and `pdf`, and the functions
+`ProfileByName`, `Profiles` and `Profile.Name` map between the two. `Legacy1B`
+reproduces the results of the older Isartor test suite. Profiles are
+immutable, so `AddCheck`, `RemoveCheck` and `Clear` return a modified copy.
 
 ```go
 p := gopdfrab.PDFA1B.RemoveCheck(gopdfrab.Checks.Font.SimpleNotEmbedded)
@@ -515,35 +526,36 @@ res, err := doc.Verify(p)
 | `Checks.Form`         | 6.9 interactive forms                                        |
 | `Checks.ObjectModel`  | ISO 32000 object-model conformance, independent of PDF/A     |
 
-An eleventh group, `Checks.LogicalStructure` (6.8.x), applies to PDF/A-1a only.
-So `AllChecks()` returns 207 checks over all eleven groups, 202 over the ten above.
+An eleventh group, `Checks.LogicalStructure` (6.8.x), applies only to
+PDF/A-1a. `AllChecks()` therefore returns 207 checks over all eleven groups, 202 over the ten above.
 
-Clause numbers differ between PDF/A parts, so looking a check up by clause
-needs the level too: `CheckByClauseIn(gopdfrab.A1B, "6.3.4", 1)`,
-`ChecksForClauseIn` and `check.ClauseIn(level)`. The table above uses PDF/A-1
-numbering. An issue reports the clause for the level it was found under
-(`PDFError.Level`). `CheckByClause` and `ChecksForClause` still work but are
-deprecated.
+Because clause numbers differ between the parts of PDF/A, a lookup by clause
+requires the conformance level, as in `CheckByClauseIn(gopdfrab.A1B, "6.3.4", 1)`,
+`ChecksForClauseIn` and `check.ClauseIn(level)`. The table above uses the
+PDF/A-1 numbering. An issue reports the clause of the level under which it was
+found (`PDFError.Level`). The older functions `CheckByClause` and
+`ChecksForClause` are deprecated.
 
 ### PDF object-model conformance
 
-`Checks.ObjectModel` holds six checks derived from the
+`Checks.ObjectModel` contains six checks derived from the
 [Arlington PDF Model](https://github.com/pdf-association/arlington-pdf-model),
-a machine-readable version of the ISO 32000 object model. They answer a
-simpler question than PDF/A: is this a valid PDF at all? The `PDF` profile
-runs only these checks, and `ObjectModelOnly()` gives you your own copy of it.
+a machine-readable form of the ISO 32000 object model. These checks determine
+whether a file is a valid PDF, independently of PDF/A. The `PDF` profile
+enables only these checks, and `ObjectModelOnly()` returns a separate copy of
+that profile.
 
 ```go
 res, err := gopdfrab.VerifyObjectModel(path) // or VerifyObjectModelBytes, doc.VerifyObjectModel
 cr, err := gopdfrab.ConvertObjectModel(path) // or ConvertObjectModelBytes, doc.ConvertObjectModel
 ```
 
-`ConvertObjectModel` makes every repair that's safe and doesn't change what
-the document means. Anything else is left as a residual issue.
+`ConvertObjectModel` applies every repair that is safe and preserves the
+meaning of the document, and reports all other problems as residual issues.
 
 ## WebAssembly, npm and CI
 
-`wasm/` holds two `syscall/js` builds that run in the browser:
+The `wasm/` directory contains two `syscall/js` builds that run in a browser.
 
 ```bash
 # verify only: about 6.2 MB
@@ -552,15 +564,16 @@ GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o gopdfrab-verify.wasm 
 GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o gopdfrab.wasm ./wasm
 ```
 
-Each build exposes global functions that take a `Uint8Array` and an optional
-profile name and return a Promise: `gopdfrabVerify(bytes, profile?)`, plus
-`gopdfrabConvert(bytes, profile?)` in the full build. The details are in the
-doc comments in `wasm/main.go` and `wasm/internal/jsapi`.
+Each build registers global functions that accept a `Uint8Array` and an
+optional profile name and return a Promise. These are
+`gopdfrabVerify(bytes, profile?)` and, in the full build only,
+`gopdfrabConvert(bytes, profile?)`. The doc comments in `wasm/main.go` and
+`wasm/internal/jsapi` describe them in detail.
 
-From JavaScript it's easier to use the npm package in [`npm/`](npm/README.md).
-It wraps both builds in a typed API for browsers and Node.js and loads each one
-only when it's first needed. It isn't published to npm yet, so build it with
-`npm run build` in that directory:
+The npm package in [`npm/`](npm/README.md) wraps both builds in a typed API
+for browsers and Node.js and loads each build when it is first used. The
+package is not yet published to the npm registry and is built with
+`npm run build` in that directory.
 
 ```js
 import { verify, convert } from "gopdfrab";
@@ -568,8 +581,9 @@ import { verify, convert } from "gopdfrab";
 const result = await verify(pdfBytes, "pdfa2b");
 ```
 
-For GitHub Actions there's a [PDF/A check action](action/README.md). It
-verifies your PDFs, annotates the ones that fail and writes a job summary:
+The [PDF/A check action](action/README.md) verifies PDF files in GitHub
+Actions workflows, adds an annotation for each file that fails and writes a
+job summary.
 
 ```yaml
 - uses: voidrab/pdfa-action@v1
@@ -578,16 +592,17 @@ verifies your PDFs, annotates the ones that fail and writes a job summary:
     profile: pdfa2b
 ```
 
-On other CI systems, use the container image:
+Other CI systems can use the container image with
 `docker run --rm -v "$PWD:/work" ghcr.io/voidrab/gopdfrab verify /work`.
 
 ## Performance
 
-We compared PDF/A-1b verification against the Java tools
-[veraPDF](https://verapdf.org/) and
-[PDFBox Preflight](https://pdfbox.apache.org/) on the Isartor and veraPDF test
-files (773 in total). For startup and single files the JVM's startup time
-dominates their numbers. See `benchmarks/README.md` for how we measured.
+The following measurements compare PDF/A-1b verification by gopdfrab with the
+Java-based tools [veraPDF](https://verapdf.org/) and
+[PDFBox Preflight](https://pdfbox.apache.org/) on the combined Isartor and
+veraPDF test corpora of 773 files. The startup and single-file figures of both
+Java tools include the startup time of the Java virtual machine.
+`benchmarks/README.md` describes the methodology.
 
 | Benchmark                       | vs veraPDF  | vs PDFBox Preflight |
 | ------------------------------- | ----------- | ------------------- |
@@ -597,11 +612,12 @@ dominates their numbers. See `benchmarks/README.md` for how we measured.
 | Batch peak memory               | 11x smaller | 15x smaller         |
 | Deployment footprint            | 9x smaller  | 3x smaller          |
 
-Since gopdfrab reads untrusted files, it's fuzzed. `internal/pdfgen` generates
-broken PDFs from a seed and feeds them to Go's native fuzzer, covering the whole
-pipeline. The fuzz targets also check that repeated runs give byte-identical
-output, and that anything a conversion calls valid really verifies as valid.
-Every saved seed is replayed on each `go test` run.
+Because gopdfrab processes untrusted input, it is tested with fuzzing.
+`internal/pdfgen` generates malformed PDF files from a seed for Go's native
+fuzz targets, which cover the complete processing pipeline. The fuzz targets
+also verify that repeated runs produce identical output and that a conversion
+reported as valid passes verification again. All stored seeds are replayed on
+every `go test` run.
 
 ```sh
 go test -run '^$' -fuzz=FuzzOpenBytes        -fuzztime=60s ./internal/pdf/
@@ -610,31 +626,31 @@ go test -run '^$' -fuzz=FuzzConvertRoundTrip -fuzztime=60s .
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains the test suites and corpora and
-walks through common changes. [ARCHITECTURE.md](ARCHITECTURE.md) gives a map of
-the code.
+[CONTRIBUTING.md](CONTRIBUTING.md) describes the test suites and test corpora
+and contains walkthroughs of common changes. [ARCHITECTURE.md](ARCHITECTURE.md)
+gives an overview of the codebase.
 
-The most helpful thing you can send is a PDF that gopdfrab gets wrong, one that
-fails when it shouldn't or passes when it shouldn't. Please attach it to an
+The most useful contribution is a PDF file for which gopdfrab gives a wrong
+result, either a file that fails although it conforms or a file that passes
+although it does not. Such files can be attached to an
 [issue](https://github.com/voidrab/gopdfrab/issues/new/choose).
 
-For code, keep each pull request to one change and include a test. New checks
-are mostly a data change in the check registry; CONTRIBUTING.md shows how.
+Each pull request should contain one change and a test. New checks are mostly
+a change to the data in the check registry, as described in CONTRIBUTING.md.
 
-Before your first pull request is merged, you'll be asked to sign the
-[Contributor Licence Agreement](CLA.md) once, so the code can be released under
-both licences. You keep your copyright. A bot will ask you about it when you
-open the pull request.
+Contributors sign the [Contributor Licence Agreement](CLA.md) once, which
+allows the codebase to be released under both licences. Contributors keep
+their copyright. A bot requests the confirmation on the first pull request.
 
 ## Security
 
-If you think you've found a vulnerability, please follow
-[SECURITY.md](SECURITY.md) rather than opening a public issue.
+Suspected vulnerabilities should be reported as described in
+[SECURITY.md](SECURITY.md) and not in a public issue.
 
 ## License
 
 gopdfrab is dual-licensed under the GNU AGPL 3.0 and a commercial licence.
-[Get in touch](mailto:contact@voidrab.com) about commercial licensing.
+For commercial licensing, contact [contact@voidrab.com](mailto:contact@voidrab.com).
 
-gopdfrab includes third-party fonts and ICC profiles, which end up embedded in
-converted files. [NOTICE](NOTICE) lists where each comes from and its licence.
+gopdfrab includes third-party fonts and ICC profiles, which are embedded in
+converted files. [NOTICE](NOTICE) lists the source and licence of each.
