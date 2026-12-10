@@ -20,6 +20,8 @@ Everything under `internal/` may change in any release.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-10
+
 ### Added
 
 - ZUGFeRD and Factur-X electronic invoices. `Document.Invoice` reads the
