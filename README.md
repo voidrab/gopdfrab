@@ -21,10 +21,8 @@
 gopdfrab verifies PDF documents against the PDF/A archiving standard and
 converts documents that do not conform. It also reads, verifies and creates
 ZUGFeRD and Factur-X electronic invoices, which are PDF/A-3 documents with the
-invoice data embedded as XML. It is written in pure Go, with
-[klauspost/compress](https://github.com/klauspost/compress) as its only
-dependency, and is available as a library, a command-line tool, a container image, a
-GitHub Action, two WebAssembly builds and an npm package.
+invoice data embedded as XML. It is written in pure Go and is available as a library, a command-line tool, a container image, a
+GitHub Action, and as WebAssembly.
 
 ## Features
 
@@ -45,10 +43,6 @@ GitHub Action, two WebAssembly builds and an npm package.
   of text positions and links.
 - Offline verification of digital signatures, covering integrity, signer
   trust, timestamps, embedded revocation data and changes made after signing.
-
-The API has been stable since version 1.0, and [CHANGELOG.md](CHANGELOG.md)
-describes the versioning policy. Support for PDF/A-2u, PDF/A-3u and PDF/A-4 is
-planned next.
 
 ## Contents
 
