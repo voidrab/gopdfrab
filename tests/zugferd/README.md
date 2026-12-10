@@ -13,6 +13,9 @@ downloads them: from FeRD's own package when its site can be reached, otherwise
 from a pinned npm package that carries some of the same files byte for byte.
 Every file is checked against its hash either way.
 
+The test skips when no file is present. `--strict` makes a missing file an
+error instead, for a CI job that must not pass by skipping the test.
+
 ```sh
 scripts/fetch-zugferd-samples.sh
 go test -run TestZUGFeRDSamples -v .

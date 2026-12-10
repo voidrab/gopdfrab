@@ -7,6 +7,7 @@
 # the test checks only the files that are present. A hash mismatch is fatal.
 #
 # Usage: scripts/fetch-zugferd-samples.sh
+#        scripts/fetch-zugferd-samples.sh --strict  # fail if any file is missing (CI)
 #        scripts/fetch-zugferd-samples.sh --list <examples.zip>  # sha256 of each PDF, for the manifest
 #
 # Requires: jq, curl, sha256sum, unzip, tar.
@@ -23,6 +24,11 @@ if [ "${1:-}" = "--list" ]; then
   unzip -q "$zip" -d "$tmp"
   (cd "$tmp" && find . -iname '*.pdf' -print0 | sort -z | xargs -0 sha256sum)
   exit 0
+fi
+
+strict=""
+if [ "${1:-}" = "--strict" ]; then
+  strict=1
 fi
 
 staging="$(mktemp -d)"
@@ -95,3 +101,7 @@ while IFS= read -r entry; do
 done < <(jq -c '.files[]' "$manifest")
 
 echo "fetched=$fetched present=$present missing=$missing"
+if [ -n "$strict" ] && [ "$missing" -gt 0 ]; then
+  echo "error: $missing sample(s) missing" >&2
+  exit 1
+fi
