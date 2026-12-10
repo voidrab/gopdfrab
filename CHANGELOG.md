@@ -20,6 +20,15 @@ Everything under `internal/` may change in any release.
 
 ## [Unreleased]
 
+### Added
+
+- The WebAssembly builds handle electronic invoices. Both register
+  `gopdfrabVerifyInvoice(bytes)`, which returns the invoice verdict, the
+  PDF/A-3b issues and the invoice found with its XML; the full build also
+  registers `gopdfrabConvertInvoice(pdf, xml)`, which returns the converted
+  invoice with the same fields as `gopdfrabConvert` and the output's invoice
+  verdict. The npm package does not wrap them yet.
+
 ## [1.9.0] - 2026-12-10
 
 ### Added
