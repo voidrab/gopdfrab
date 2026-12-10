@@ -11,7 +11,7 @@ which publishes every channel at once:
 | Scoop manifest in `voidrab/scoop-bucket` | GoReleaser | `SCOOP_BUCKET_GITHUB_TOKEN` is set |
 | `gopdfrab` on npm (`npm/`) | `npm run build` | `NPM_TOKEN` is set, and GoReleaser succeeded |
 | GitHub Action copied to `voidrab/pdfa-action`, tagged `vX.Y.Z` and `vX` | the `action` job | `ACTION_REPO_TOKEN` is set, and the tag is not a pre-release |
-| Website: browser validator rebuilt, release post drafted, in a pull request on `SudoStar/gopdfrab-landing` | that repository's `release-post.yml`, started by the `site` job | `LANDING_DISPATCH_TOKEN` is set, and the tag is not a pre-release |
+| Website: browser validator rebuilt, release post drafted, in a pull request on `voidrab/gopdfrab-landing` | that repository's `release-post.yml`, started by the `site` job | `LANDING_DISPATCH_TOKEN` is set, and the tag is not a pre-release |
 
 A channel without its secret is still built, so the release shows that it
 works; the job log says it was skipped. Re-running a failed release is safe:
@@ -34,10 +34,14 @@ publishing.
 3. Watch the Release workflow. When it is green, the release page lists the
    archives, and `go install github.com/voidrab/gopdfrab/cmd/gopdfrab@v1.8.0`,
    `gopdfrab version` prints `v1.8.0`.
-4. Within a day, the landing page's *Release post* workflow opens a pull
-   request in `SudoStar/gopdfrab-landing` with the browser validator rebuilt
-   from the release and, for a new minor version, a blog post drafted from
-   the changelog. Rewrite the post and merge it.
+4. Within minutes (or, without `LANDING_DISPATCH_TOKEN`, within a day), the
+   landing page's *Release post* workflow opens a pull request in
+   `voidrab/gopdfrab-landing` with the browser validator rebuilt from the
+   release and, for a new minor version, a blog post about the release's
+   changes. With that repository's `ANTHROPIC_API_KEY` secret set, Claude
+   has rewritten the post from the changelog following the site's
+   `writing.md`; without it, the post is the changelog's wording. Check it
+   against the changelog and merge it.
 
 Push the tag with git rather than publishing a release on GitHub's web page:
 the workflow writes the release itself, with GitHub's generated notes (the
@@ -108,10 +112,15 @@ repository as `voidrab/gopdfrab/action@vX.Y.Z`.
 
 **Website.** The site's release-post workflow checks for a new release once a
 day anyway. To start it as soon as a release is out, create a fine-grained
-token with *Contents: read and write* on `SudoStar/gopdfrab-landing` only
-(GitHub requires that permission for a repository dispatch) and store it as
+token with the `voidrab` organization as its resource owner, access to
+`voidrab/gopdfrab-landing` only and *Contents: read and write* (GitHub
+requires that permission for a repository dispatch), and store it here as
 `LANDING_DISPATCH_TOKEN`. The pull request it opens is the place to review the
-drafted post; merging it to `main` deploys the site.
+post; merging it to `main` deploys the site. In `voidrab/gopdfrab-landing`,
+the `ANTHROPIC_API_KEY` secret lets Claude rewrite the post following
+`writing.md`, and *Settings → Actions → General → Allow GitHub Actions to
+create and approve pull requests* must be on for the workflow to open the
+pull request.
 
 ## Not automated yet
 
