@@ -119,12 +119,11 @@ func invoiceOf(rep Report, spec pdf.PDFDict) *Invoice {
 	}
 	if spec.Entries != nil {
 		inv.Description = pdf.DecodeInfoTextString(spec.Entries.Get("Desc"))
-		for _, ef := range verify.EmbeddedFileStreams(spec) {
-			params, _ := ef.Entries.Get("Params").(pdf.PDFDict)
+		if streams := verify.EmbeddedFileStreams(spec); len(streams) > 0 {
+			params, _ := streams[0].Entries.Get("Params").(pdf.PDFDict)
 			if t, ok := parsePDFDate(pdf.DecodeInfoTextString(params.Entries.Get("ModDate"))); ok {
 				inv.ModTime = t
 			}
-			break
 		}
 	}
 	return inv
