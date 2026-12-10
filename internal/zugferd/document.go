@@ -189,6 +189,9 @@ func Prepare(inv Invoice, now time.Time) (AttachOptions, Metadata, error) {
 	case x.Profile != "" && p != x.Profile:
 		return bad("the profile is %s but the XML's guideline names %s", p, x.Profile)
 	}
+	if !f.HasProfile(p) {
+		return bad("%s has no profile %q", f, p)
+	}
 	name := inv.FileName
 	if name == "" {
 		name = f.FileName(p)

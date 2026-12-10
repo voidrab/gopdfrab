@@ -37,8 +37,9 @@ type (
 	//	Guideline    the XML's guideline URN
 	//	ID, TypeCode the invoice number and its UNTDID 1001 type
 	//
-	// ConvertInvoice reads XML and the first seven fields; it fills those
-	// left empty from the XML, as the specifications prescribe.
+	// ConvertInvoice reads XML, FileName, Relationship, Description,
+	// ModTime, Flavor and Profile; it fills those left empty from the XML,
+	// as the specifications prescribe. It always writes MIMEType text/xml.
 	Invoice = zugferd.Invoice
 
 	// InvoiceResult is a verdict on a document as an electronic invoice.

@@ -107,7 +107,9 @@ func TestZUGFeRDSamples(t *testing.T) {
 				t.Error("the repaired file does not carry the sample's invoice")
 			}
 			if dir := os.Getenv("GOPDFRAB_ZUGFERD_OUT"); dir != "" {
-				os.WriteFile(filepath.Join(dir, "repaired-"+filepath.Base(s.Path)), out, 0o644)
+				if err := os.WriteFile(filepath.Join(dir, "repaired-"+filepath.Base(s.Path)), out, 0o644); err != nil {
+					t.Fatal(err)
+				}
 			}
 		})
 	}

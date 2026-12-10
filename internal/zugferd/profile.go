@@ -170,6 +170,28 @@ var guidelines = map[string]struct {
 	"urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended": {FacturX, Extended},
 }
 
+// sharedGuideline is the plain EN 16931 guideline, which ZUGFeRD 2.0 and
+// Factur-X both use for the EN 16931 profile: the container, not the XML,
+// says which of the two a document with it follows.
+const sharedGuideline = "urn:cen.eu:en16931:2017"
+
+// flavorProfiles are the profiles each flavor defines.
+var flavorProfiles = map[Flavor][]Profile{
+	ZUGFeRD1: {Basic, Comfort, Extended},
+	ZUGFeRD2: {Minimum, BasicWL, Basic, EN16931, Extended},
+	FacturX:  {Minimum, BasicWL, Basic, EN16931, Extended, XRechnung},
+}
+
+// HasProfile reports whether p is a profile of the flavor.
+func (f Flavor) HasProfile(p Profile) bool {
+	for _, q := range flavorProfiles[f] {
+		if q == p {
+			return true
+		}
+	}
+	return false
+}
+
 // xrechnungGuidelinePrefix starts the guideline of every XRechnung version.
 const xrechnungGuidelinePrefix = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_"
 

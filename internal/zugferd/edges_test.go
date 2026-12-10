@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/voidrab/gopdfrab/internal/pdf"
 	"github.com/voidrab/gopdfrab/internal/pdfgen"
@@ -178,5 +179,75 @@ func TestVerifyDocumentRefuses(t *testing.T) {
 	cancel()
 	if _, err := Verify(ctx, r, pdf.PDFA3B); err == nil {
 		t.Error("a cancelled verify succeeded")
+	}
+}
+
+// TestCheckZUGFeRD2EN16931 holds Check to ZUGFeRD 2.0's EN 16931 profile,
+// whose guideline is Factur-X's too: the container decides the flavor.
+func TestCheckZUGFeRD2EN16931(t *testing.T) {
+	a, m, err := Prepare(Invoice{XML: ciiInvoice("urn:cen.eu:en16931:2017"), Flavor: ZUGFeRD2}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	xmp, err := PatchXMP(packet(false), m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := Input{XMP: xmp, Attachments: []Attachment{{
+		Name: a.Name, F: a.Name, UF: a.Name, MIMEType: "text/xml",
+		Relationship: a.Relationship, Associated: true, Data: a.Data,
+	}}}
+	r := Check(in)
+	if len(r.Issues) != 0 || r.XML.Flavor != ZUGFeRD2 || r.XML.Profile != EN16931 {
+		t.Fatalf("ZUGFeRD 2.0 EN 16931: flavor %v, profile %q, issues %v", r.XML.Flavor, r.XML.Profile, r.Issues)
+	}
+	// Named as ZUGFeRD 2.0 but declared as Factur-X: the XMP disagrees.
+	in.XMP, _ = PatchXMP(packet(false), NewMetadata(FacturX, EN16931))
+	if got := codes(Check(in)); strings.Join(got, " ") != "error:xmp-flavor error:xmp-file-name" {
+		t.Errorf("Factur-X XMP: %v", got)
+	}
+}
+
+// TestPrepareProfileOfFlavor refuses a profile the flavor does not define.
+func TestPrepareProfileOfFlavor(t *testing.T) {
+	for _, tc := range []struct {
+		inv  Invoice
+		want bool
+	}{
+		{Invoice{XML: ciiInvoice("urn:example"), Profile: "EN16931"}, false},
+		{Invoice{XML: ciiInvoice("urn:example"), Profile: Comfort}, false},
+		{Invoice{XML: ciiInvoice("urn:example"), Profile: XRechnung, Flavor: ZUGFeRD2}, false},
+		{Invoice{XML: ciiInvoice("urn:example"), Profile: XRechnung}, true},
+		{Invoice{XML: []byte(zf1Invoice), Flavor: ZUGFeRD1}, true},
+	} {
+		_, _, err := Prepare(tc.inv, time.Now())
+		if (err == nil) != tc.want || err != nil && !errors.Is(err, ErrInvalidInvoice) {
+			t.Errorf("Prepare(%v, %q): %v", tc.inv.Flavor, tc.inv.Profile, err)
+		}
+	}
+}
+
+// TestPatchXMPEmptyBag puts the schema entry inside a self-closed schemas
+// bag, which becomes a bag with content.
+func TestPatchXMPEmptyBag(t *testing.T) {
+	in := `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">` +
+		`<rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/" pdfaid:part="3" pdfaid:conformance="B"/>` +
+		`<rdf:Description rdf:about="" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/"><pdfaExtension:schemas><rdf:Bag/></pdfaExtension:schemas></rdf:Description>` +
+		`</rdf:RDF></x:xmpmeta>`
+	out, err := PatchXMP([]byte(in), NewMetadata(FacturX, EN16931))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(out)
+	if strings.Contains(s, "<rdf:Bag/>") || strings.Count(s, "<pdfaExtension:schemas>") != 1 ||
+		!strings.Contains(s, "<pdfaExtension:schemas><rdf:Bag>\n<rdf:li") {
+		t.Fatalf("the entry is not in the bag:\n%s", s)
+	}
+	info, err := ReadXMP(out)
+	if err != nil || !info.Declared || info.Flavor != FacturX {
+		t.Errorf("ReadXMP = %+v, %v", info, err)
+	}
+	if got := startTagPrefix([]byte("<Bag/>")); got != "" {
+		t.Errorf("startTagPrefix(<Bag/>) = %q", got)
 	}
 }

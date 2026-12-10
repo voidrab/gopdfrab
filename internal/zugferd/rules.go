@@ -131,7 +131,7 @@ func Check(in Input) Report {
 		return sorted(r)
 	case 1:
 	default:
-		add(CodeSeveralInvoices, Warning, "%d embedded files are named as invoices; the first is judged", len(in.Attachments))
+		add(CodeSeveralInvoices, Warning, "%d embedded files are named as invoices; the one the XMP names, or else the first, is judged", len(in.Attachments))
 	}
 	a := in.Attachments[0]
 	// A file the XMP names is the one a reader takes, when there is one.
@@ -179,6 +179,13 @@ func Check(in Input) Report {
 	if err != nil {
 		add(CodeXMLMalformed, Error, "%v", err)
 		return sorted(r)
+	}
+	if x.Flavor == FacturX && strings.EqualFold(strings.TrimSpace(x.Guideline), sharedGuideline) &&
+		(FlavorOfFileName(a.Name) == ZUGFeRD2 || r.XMP.Flavor == ZUGFeRD2) {
+		// The EN 16931 guideline is ZUGFeRD 2.0's too: the container says
+		// this document is ZUGFeRD 2.0.
+		x.Flavor = ZUGFeRD2
+		r.XML = x
 	}
 	if x.Flavor == UnknownFlavor {
 		add(CodeXMLRoot, Error, "the invoice's root element is {%s}%s, not a CII CrossIndustryInvoice or ZUGFeRD 1.0 CrossIndustryDocument", x.Namespace, x.Root)

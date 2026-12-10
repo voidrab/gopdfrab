@@ -224,7 +224,7 @@ func runInvoiceEmbed(ctx context.Context, args []string, stdout, stderr io.Write
 	fs.SetOutput(stderr)
 	password := fs.String("password", "", passwordFlagHelp)
 	profile := fs.String("profile", "", "invoice profile, when the XML's guideline names none (e.g. \"EN 16931\")")
-	relationship := fs.String("relationship", "", "AFRelationship: Alternative, Data or Source (default by profile)")
+	relationship := fs.String("relationship", "", "AFRelationship: Alternative, Data or Source (default Data)")
 	name := fs.String("name", "", "embedded file name (default by flavor, e.g. factur-x.xml)")
 	dpi := fs.Int("dpi", 0, "raster fallback resolution in DPI (0 = default 150)")
 	maxIter := fs.Int("max-iterations", 0, "verify/fix loop bound (0 = default 4)")

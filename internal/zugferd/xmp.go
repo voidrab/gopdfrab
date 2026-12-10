@@ -182,6 +182,10 @@ func PatchXMP(packet []byte, m Metadata) ([]byte, error) {
 	prefixes := map[string]bool{}
 	about, rdfPrefix := "", ""
 	bagEnd := -1 // where the existing schemas bag closes
+	// bagOpen is the existing schemas bag's start tag, and bagEmpty reports
+	// that it is self-closed, <rdf:Bag/>, so the entry needs a bag of its own.
+	var bagOpen [2]int
+	bagEmpty := false
 	rdfClosed := false
 
 	type frame struct{ space, local string }
@@ -233,6 +237,10 @@ func PatchXMP(packet []byte, m Metadata) ([]byte, error) {
 				}
 				continue
 			}
+			if n := len(stack); n >= 1 && stack[n-1] == (frame{extensionNamespace, "schemas"}) &&
+				t.Name.Space == rdfNamespace && t.Name.Local == "Bag" && bagEnd < 0 {
+				bagOpen = [2]int{start, end}
+			}
 			if hasInvoiceAttr(t) {
 				edits = append(edits, splice{start, end, stripAttrs(string(packet[start:end]), prefixes)})
 			}
@@ -240,7 +248,13 @@ func PatchXMP(packet []byte, m Metadata) ([]byte, error) {
 		case xml.EndElement:
 			if inSchemasBag() && t.Name.Space == rdfNamespace && t.Name.Local == "Bag" && bagEnd < 0 {
 				bagEnd = start
-				rdfPrefix = endTagPrefix(packet[start:end])
+				if start == end {
+					// The end of <rdf:Bag/>, which the decoder makes up.
+					bagEmpty = true
+					rdfPrefix = startTagPrefix(packet[bagOpen[0]:bagOpen[1]])
+				} else {
+					rdfPrefix = endTagPrefix(packet[start:end])
+				}
 			}
 			if t.Name.Space == rdfNamespace && t.Name.Local == "RDF" {
 				p := endTagPrefix(packet[start:end])
@@ -265,8 +279,16 @@ func PatchXMP(packet []byte, m Metadata) ([]byte, error) {
 	}
 	if bagEnd >= 0 {
 		var b strings.Builder
+		if bagEmpty {
+			b.WriteString("<" + rdfPrefix + ":Bag>\n")
+		}
 		writeSchemaEntry(&b, rdfPrefix, m.Flavor, true)
-		edits = append(edits, splice{bagEnd, bagEnd, b.String()})
+		if bagEmpty {
+			b.WriteString("</" + rdfPrefix + ":Bag>")
+			edits = append(edits, splice{bagOpen[0], bagOpen[1], b.String()})
+		} else {
+			edits = append(edits, splice{bagEnd, bagEnd, b.String()})
+		}
 	}
 	if !rdfClosed {
 		return nil, errors.New("zugferd: XMP packet has no rdf:RDF element")
@@ -313,6 +335,20 @@ func stripAttrs(tag string, prefixes map[string]bool) string {
 func endTagPrefix(tag []byte) string {
 	raw := strings.TrimSuffix(strings.TrimPrefix(string(tag), "</"), ">")
 	prefix, _, ok := strings.Cut(strings.TrimSpace(raw), ":")
+	if !ok {
+		return ""
+	}
+	return prefix
+}
+
+// startTagPrefix returns the namespace prefix of a start tag such as
+// <rdf:Bag/>, empty when it has none.
+func startTagPrefix(tag []byte) string {
+	name := strings.TrimPrefix(string(tag), "<")
+	if i := strings.IndexAny(name, " \t\r\n/>"); i >= 0 {
+		name = name[:i]
+	}
+	prefix, _, ok := strings.Cut(name, ":")
 	if !ok {
 		return ""
 	}
