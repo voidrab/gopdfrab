@@ -40,7 +40,7 @@ Everything under `internal/` may change in any release.
   EN 16931), fetched by `scripts/fetch-zugferd-samples.sh` and pinned by hash
   in `tests/zugferd/manifest.json`. Each is held to its recorded verdict and
   must come out of `ConvertInvoice` valid; the repaired files also pass
-  Mustang.
+  Mustang. CI fetches them on the Linux build, so the test runs there.
 
 - PDF/A-3b verification and conversion: the `A3B` level and `PDFA3B` profile
   (also in `gopdfrab/verify`, and `--profile pdfa3b`), passing the veraPDF

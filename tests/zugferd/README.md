@@ -14,7 +14,8 @@ from a pinned npm package that carries some of the same files byte for byte.
 Every file is checked against its hash either way.
 
 The test skips when no file is present. `--strict` makes a missing file an
-error instead, for a CI job that must not pass by skipping the test.
+error instead; the Linux build in CI uses it, with the files cached by the
+manifest's hash, so CI cannot pass by skipping the test.
 
 ```sh
 scripts/fetch-zugferd-samples.sh
