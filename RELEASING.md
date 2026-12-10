@@ -116,7 +116,7 @@ token with the `voidrab` organization as its resource owner, access to
 `voidrab/gopdfrab-landing` only and *Contents: read and write* (GitHub
 requires that permission for a repository dispatch), and store it here as
 `LANDING_DISPATCH_TOKEN`. The pull request it opens is the place to review the
-post; merging it to `main` deploys the site. In `voidrab/gopdfrab-landing`,
+post; merging it to `master` deploys the site. In `voidrab/gopdfrab-landing`,
 the `ANTHROPIC_API_KEY` secret lets Claude rewrite the post following
 `writing.md`, and *Settings → Actions → General → Allow GitHub Actions to
 create and approve pull requests* must be on for the workflow to open the
