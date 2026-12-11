@@ -1,5 +1,7 @@
 <div align="center">
 
+<img height="40" alt="gopher-hero" src="https://github.com/user-attachments/assets/0dbf8186-0e72-4975-82cf-9872bd23b539" />
+
 # gopdfrab
 
 **A Go library and command-line tool for PDF/A and ZUGFeRD / Factur-X electronic invoices**
