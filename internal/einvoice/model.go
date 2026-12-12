@@ -39,6 +39,7 @@ type Content struct {
 
 	Seller Party // BG-4
 	Buyer  Party // BG-7
+	TaxRep Party // BG-11 seller tax representative; its VATID is BT-63
 
 	Payments []PaymentMeans // BG-16
 
@@ -209,6 +210,7 @@ func Read(data []byte) (*Content, error) {
 	c.BuyerRef = agr.str("BuyerReference")
 	c.Seller = readParty(agr.get("SellerTradeParty"))
 	c.Buyer = readParty(agr.get("BuyerTradeParty"))
+	c.TaxRep = readParty(agr.get("SellerTaxRepresentativeTradeParty"))
 
 	del := tx.get("ApplicableHeaderTradeDelivery")
 	ev := del.get("ActualDeliverySupplyChainEvent", "OccurrenceDateTime", "DateTimeString")
