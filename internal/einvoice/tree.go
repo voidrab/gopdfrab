@@ -21,7 +21,8 @@ import (
 type node struct {
 	name  string
 	attrs map[string]string
-	text  string
+	text  string // the text of an element without children, trimmed
+	raw   string // that text as written, for rules that read its whitespace
 	kids  []*node
 }
 
@@ -75,7 +76,8 @@ func parseTree(data []byte) (*node, error) {
 			// is never empty here.
 			n := stack[len(stack)-1]
 			if len(n.kids) == 0 {
-				n.text = strings.TrimSpace(text.String())
+				n.raw = text.String()
+				n.text = strings.TrimSpace(n.raw)
 			}
 			stack = stack[:len(stack)-1]
 			text.Reset()
@@ -154,6 +156,36 @@ func (n *node) str(path ...string) string {
 		return g.text
 	}
 	return ""
+}
+
+// has reports whether there is an element at path.
+func (n *node) has(path ...string) bool { return n.get(path...) != nil }
+
+// walk calls fn on n and each of its descendants in document order, with
+// the ancestors of each, the root first.
+func (n *node) walk(fn func(n *node, up []*node)) {
+	var visit func(n *node, up []*node)
+	visit = func(n *node, up []*node) {
+		fn(n, up)
+		up = append(up, n)
+		for _, k := range n.kids {
+			visit(k, up)
+		}
+	}
+	if n != nil {
+		visit(n, nil)
+	}
+}
+
+// find returns the first element named name at or below n, or nil.
+func (n *node) find(name string) *node {
+	var found *node
+	n.walk(func(k *node, _ []*node) {
+		if found == nil && k.name == name {
+			found = k
+		}
+	})
+	return found
 }
 
 // attr returns the attribute key of the element at path.

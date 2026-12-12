@@ -2,6 +2,7 @@ package einvoice
 
 import (
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -19,27 +20,39 @@ const (
 
 // Content is the business content of an invoice, by EN 16931 business
 // term (BT) and group (BG). Fields hold the XML's values as written; a
-// value missing from the XML is empty, or an Amount with Set false.
+// value missing from the XML is empty, or an Amount with Set false. A
+// term that is a single element counts as absent when it is empty; a
+// group has a Given field that says whether its element is there.
 type Content struct {
 	Syntax Syntax
 
 	Guideline string // BT-24 specification identifier
 
-	ID            string // BT-1 invoice number
-	TypeCode      string // BT-3 invoice type code (UNTDID 1001)
-	IssueDate     Date   // BT-2
-	Currency      string // BT-5 invoice currency code
-	TaxCurrency   string // BT-6 VAT accounting currency code
-	BuyerRef      string // BT-10 buyer reference (Leitweg-ID for XRechnung)
-	Notes         []string
-	DeliveryDate  Date   // BT-72 actual delivery date
-	DueDate       Date   // BT-9 payment due date
-	PaymentTerms  string // BT-20
+	ID            string   // BT-1 invoice number
+	TypeCode      string   // BT-3 invoice type code (UNTDID 1001)
+	IssueDate     Date     // BT-2
+	Currency      string   // BT-5 invoice currency code
+	TaxCurrency   string   // BT-6 VAT accounting currency code
+	BuyerRef      string   // BT-10 buyer reference (Leitweg-ID for XRechnung)
+	ContractRef   string   // BT-12 contract reference
+	Notes         []string // BT-22
+	DeliveryDate  Date     // BT-72 actual delivery date
+	InvoicePeriod Period   // BG-14
+	DueDate       Date     // BT-9 payment due date
+	PaymentTerms  string   // BT-20, the first description
+	Terms         []Terms  // each SpecifiedTradePaymentTerms
+	CreditorRef   string   // BT-90 bank assigned creditor identifier
+	// PrecedingRefs holds BT-25 of each preceding invoice reference
+	// (BG-3), empty where the reference has none.
 	PrecedingRefs []string
 
 	Seller Party // BG-4
 	Buyer  Party // BG-7
+	Payee  Party // BG-10
 	TaxRep Party // BG-11 seller tax representative; its VATID is BT-63
+	ShipTo Party // BG-13 deliver to; its Address is BG-15
+
+	Documents []Document // BG-24 additional supporting documents
 
 	Payments []PaymentMeans // BG-16
 
@@ -51,6 +64,10 @@ type Content struct {
 	VAT []VATBreakdown // BG-23
 
 	Totals Totals // BG-22
+
+	// root is the whole document, for the checks that look at every
+	// element of a name, wherever it is: the code lists, mainly.
+	root *node
 }
 
 // Date is a date as CII writes it: format 102 is YYYYMMDD.
@@ -80,31 +97,89 @@ func parseDate(text, format string) Date {
 	return d
 }
 
-// Party is a seller (BG-4) or buyer (BG-7).
+// Period is an invoicing period (BG-14) or invoice line period (BG-26).
+type Period struct {
+	Given      bool // the BillingSpecifiedPeriod element is there
+	Start, End Date // BT-73 and BT-74, or BT-134 and BT-135
+	// StartGiven and EndGiven report the StartDateTime and EndDateTime
+	// elements, which the rules ask for whatever they hold.
+	StartGiven, EndGiven bool
+}
+
+func readPeriod(p *node) Period {
+	if p == nil {
+		return Period{}
+	}
+	return Period{
+		Given:      true,
+		Start:      readDate(p.get("StartDateTime", "DateTimeString")),
+		End:        readDate(p.get("EndDateTime", "DateTimeString")),
+		StartGiven: p.has("StartDateTime"),
+		EndGiven:   p.has("EndDateTime"),
+	}
+}
+
+func readDate(n *node) Date {
+	if n == nil {
+		return Date{}
+	}
+	return parseDate(n.text, n.attrs["format"])
+}
+
+// Party is a seller (BG-4), buyer (BG-7), payee (BG-10), seller tax
+// representative (BG-11) or deliver to party (BG-13).
 type Party struct {
-	Name        string   // BT-27 / BT-44
+	Given       bool     // the party's element is there
+	Name        string   // BT-27 / BT-44 / BT-59 / BT-62 / BT-70
 	TradingName string   // BT-28 / BT-45
-	IDs         []string // BT-29 / BT-46
-	LegalID     string   // BT-30 / BT-47
+	IDs         []string // BT-29 / BT-46 / BT-60 / BT-71, as ID or GlobalID
+	LocalIDs    []string // those written as ID
+	LegalID     string   // BT-30 / BT-47 / BT-61
 	VATID       string   // BT-31 / BT-48 (schemeID VA)
 	TaxNumber   string   // BT-32 (schemeID FC)
 	Email       string   // BT-34 / BT-49 electronic address
-	Address     Address  // BG-5 / BG-8
+	EmailScheme string   // its scheme identifier, BT-34-1 / BT-49-1
+	EmailGiven  bool     // a URIUniversalCommunication is there
+	Address     Address  // BG-5 / BG-8 / BG-12 / BG-15
 	Contact     Contact  // BG-6 / BG-9
 }
 
 // Address is a postal address.
 type Address struct {
+	Given               bool // the PostalTradeAddress element is there
 	Line1, Line2, Line3 string
 	City                string
 	PostCode            string
 	Subdivision         string
-	Country             string // BT-40 / BT-55, ISO 3166-1 alpha-2
+	Country             string // BT-40 / BT-55 / BT-69 / BT-80, ISO 3166-1 alpha-2
 }
 
 // Contact is a party's contact.
 type Contact struct {
-	Name, Phone, Email string
+	Given            bool // the DefinedTradeContact element is there
+	Name, Department string
+	Phone, Email     string
+	// Both reports that the first contact has both a PersonName and a
+	// DepartmentName, which CII-SR-465 and CII-SR-466 forbid.
+	Both bool
+}
+
+// Terms is one SpecifiedTradePaymentTerms.
+type Terms struct {
+	// Descriptions are its BT-20 texts as written, whitespace and line
+	// breaks kept: XRechnung's Skonto syntax depends on them.
+	Descriptions []string
+	Mandate      string // BT-89 direct debit mandate reference
+}
+
+// Document is an additional supporting document (BG-24), or on a line an
+// invoice line object identifier (BT-128).
+type Document struct {
+	ID          string // BT-122 / BT-128
+	TypeCode    string // 916 for a supporting document, 50 for a tender, 130 for an object
+	Names       int    // how many BT-123 descriptions it has
+	URI         string // BT-124 external document location
+	Attachments int    // how many BT-125 attached documents it has
 }
 
 // PaymentMeans is BG-16: how the buyer pays.
@@ -115,22 +190,52 @@ type PaymentMeans struct {
 	BIC       string // BT-86
 	Mandate   string // BT-89 direct debit mandate reference
 	DebitIBAN string // BT-91 debited account
+	CardID    string // BT-87 payment card primary account number
+
+	// AccountGiven reports the PayeePartyCreditorFinancialAccount (BG-17),
+	// CardGiven the ApplicableTradeSettlementFinancialCard (BG-18).
+	AccountGiven, CardGiven bool
+	// PayeeBankGiven and PayerBankGiven report the payee's and the payer's
+	// financial institution elements.
+	PayeeBankGiven, PayerBankGiven bool
 }
 
 // Line is an invoice line, BG-25.
 type Line struct {
-	ID          string            // BT-126
-	Name        string            // BT-153
-	Quantity    Amount            // BT-129
-	Unit        string            // BT-130
-	NetPrice    Amount            // BT-146
-	BaseQty     Amount            // BT-149 price base quantity
-	GrossPrice  Amount            // BT-148
-	NetAmount   Amount            // BT-131 line net amount
-	VATCategory string            // BT-151
-	VATRate     Amount            // BT-152
-	Allowances  []AllowanceCharge // BG-27
-	Charges     []AllowanceCharge // BG-28
+	ID             string            // BT-126
+	Name           string            // BT-153
+	Quantity       Amount            // BT-129
+	Unit           string            // BT-130
+	NetPrice       Amount            // BT-146
+	BaseQty        Amount            // BT-149 price base quantity, as the net price states it
+	BaseUnit       string            // BT-150, as the net price states it
+	GrossPrice     Amount            // BT-148
+	GrossQty       Amount            // BT-149 as the gross price states it
+	GrossUnit      string            // BT-150 as the gross price states it
+	NetAmount      Amount            // BT-131 line net amount
+	VATType        string            // the TypeCode of its tax, VAT
+	VATCategory    string            // BT-151
+	VATRate        Amount            // BT-152
+	Taxes          int               // how many ApplicableTradeTax it has
+	Period         Period            // BG-26
+	StandardID     string            // BT-157 item standard identifier
+	StandardScheme string            // its scheme identifier, BT-157-1
+	Classes        []Classification  // BT-158
+	Attributes     []Attribute       // BG-32
+	Documents      []Document        // BT-128 invoice line object identifier
+	Allowances     []AllowanceCharge // BG-27
+	Charges        []AllowanceCharge // BG-28
+}
+
+// Classification is an item classification identifier, BT-158.
+type Classification struct {
+	Code   string // BT-158
+	ListID string // BT-158-1 scheme identifier (UNTDID 7143)
+}
+
+// Attribute is an item attribute, BG-32.
+type Attribute struct {
+	Name, Value string // BT-160 and BT-161
 }
 
 // AllowanceCharge is an allowance or charge, at document level (BG-20,
@@ -154,6 +259,8 @@ type VATBreakdown struct {
 	Tax          Amount // BT-117 tax amount
 	ExemptReason string // BT-120
 	ExemptCode   string // BT-121
+	TaxPointDate Date   // BT-7 value added tax point date
+	TaxPointCode string // BT-8 value added tax point date code
 }
 
 // Totals is BG-22, the document totals.
@@ -178,7 +285,7 @@ func Read(data []byte) (*Content, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Content{}
+	c := &Content{root: root}
 	switch root.name {
 	case "CrossIndustryInvoice":
 		// ZUGFeRD 1.0's CrossIndustryDocument is aliased to this name; isZF1
@@ -196,7 +303,7 @@ func Read(data []byte) (*Content, error) {
 	h := root.get("ExchangedDocument")
 	c.ID = h.str("ID")
 	c.TypeCode = h.str("TypeCode")
-	c.IssueDate = parseDate(h.str("IssueDateTime", "DateTimeString"), h.attr("format", "IssueDateTime", "DateTimeString"))
+	c.IssueDate = readDate(h.get("IssueDateTime", "DateTimeString"))
 	for _, n := range h.all("IncludedNote") {
 		if t := n.str("Content"); t != "" {
 			c.Notes = append(c.Notes, t)
@@ -206,26 +313,34 @@ func Read(data []byte) (*Content, error) {
 	tx := root.get("SupplyChainTradeTransaction")
 	agr := tx.get("ApplicableHeaderTradeAgreement")
 	c.BuyerRef = agr.str("BuyerReference")
+	c.ContractRef = agr.str("ContractReferencedDocument", "IssuerAssignedID")
 	c.Seller = readParty(agr.get("SellerTradeParty"))
 	c.Buyer = readParty(agr.get("BuyerTradeParty"))
 	c.TaxRep = readParty(agr.get("SellerTaxRepresentativeTradeParty"))
+	c.Documents = readDocuments(agr)
 
 	del := tx.get("ApplicableHeaderTradeDelivery")
-	ev := del.get("ActualDeliverySupplyChainEvent", "OccurrenceDateTime", "DateTimeString")
-	if ev != nil {
-		c.DeliveryDate = parseDate(ev.text, ev.attrs["format"])
-	}
+	c.DeliveryDate = readDate(del.get("ActualDeliverySupplyChainEvent", "OccurrenceDateTime", "DateTimeString"))
+	c.ShipTo = readParty(del.get("ShipToTradeParty"))
 
 	set := tx.get("ApplicableHeaderTradeSettlement")
 	c.Currency = set.str("InvoiceCurrencyCode")
 	c.TaxCurrency = set.str("TaxCurrencyCode")
+	c.CreditorRef = set.str("CreditorReferenceID")
+	c.Payee = readParty(set.get("PayeeTradeParty"))
+	c.InvoicePeriod = readPeriod(set.get("BillingSpecifiedPeriod"))
 	for _, pm := range set.all("SpecifiedTradeSettlementPaymentMeans") {
 		c.Payments = append(c.Payments, PaymentMeans{
-			TypeCode:  pm.str("TypeCode"),
-			IBAN:      pm.str("PayeePartyCreditorFinancialAccount", "IBANID"),
-			Account:   pm.str("PayeePartyCreditorFinancialAccount", "ProprietaryID"),
-			BIC:       pm.str("PayeeSpecifiedCreditorFinancialInstitution", "BICID"),
-			DebitIBAN: pm.str("PayerPartyDebtorFinancialAccount", "IBANID"),
+			TypeCode:       pm.str("TypeCode"),
+			IBAN:           pm.str("PayeePartyCreditorFinancialAccount", "IBANID"),
+			Account:        pm.str("PayeePartyCreditorFinancialAccount", "ProprietaryID"),
+			BIC:            pm.str("PayeeSpecifiedCreditorFinancialInstitution", "BICID"),
+			DebitIBAN:      pm.str("PayerPartyDebtorFinancialAccount", "IBANID"),
+			CardID:         pm.str("ApplicableTradeSettlementFinancialCard", "ID"),
+			AccountGiven:   pm.has("PayeePartyCreditorFinancialAccount"),
+			CardGiven:      pm.has("ApplicableTradeSettlementFinancialCard"),
+			PayeeBankGiven: pm.has("PayeeSpecifiedCreditorFinancialInstitution"),
+			PayerBankGiven: pm.has("PayerSpecifiedDebtorFinancialInstitution"),
 		})
 	}
 	for _, t := range set.all("ApplicableTradeTax") {
@@ -236,6 +351,8 @@ func Read(data []byte) (*Content, error) {
 			Tax:          parseAmount(t.str("CalculatedAmount")),
 			ExemptReason: t.str("ExemptionReason"),
 			ExemptCode:   t.str("ExemptionReasonCode"),
+			TaxPointDate: readDate(t.get("TaxPointDate", "DateString")),
+			TaxPointCode: t.str("DueDateTypeCode"),
 		})
 	}
 	for _, ac := range set.all("SpecifiedTradeAllowanceCharge") {
@@ -247,15 +364,18 @@ func Read(data []byte) (*Content, error) {
 		}
 	}
 	for _, pt := range set.all("SpecifiedTradePaymentTerms") {
+		terms := Terms{Mandate: pt.str("DirectDebitMandateID")}
+		for _, d := range pt.all("Description") {
+			terms.Descriptions = append(terms.Descriptions, d.raw)
+		}
+		c.Terms = append(c.Terms, terms)
 		if c.PaymentTerms == "" {
 			c.PaymentTerms = pt.str("Description")
 		}
 		if !c.DueDate.Set && c.DueDate.Text == "" {
-			if d := pt.get("DueDateDateTime", "DateTimeString"); d != nil {
-				c.DueDate = parseDate(d.text, d.attrs["format"])
-			}
+			c.DueDate = readDate(pt.get("DueDateDateTime", "DateTimeString"))
 		}
-		if m := pt.str("DirectDebitMandateID"); m != "" {
+		if m := terms.Mandate; m != "" {
 			for i := range c.Payments {
 				if c.Payments[i].Mandate == "" {
 					c.Payments[i].Mandate = m
@@ -264,9 +384,7 @@ func Read(data []byte) (*Content, error) {
 		}
 	}
 	for _, r := range set.all("InvoiceReferencedDocument") {
-		if id := r.str("IssuerAssignedID"); id != "" {
-			c.PrecedingRefs = append(c.PrecedingRefs, id)
-		}
+		c.PrecedingRefs = append(c.PrecedingRefs, r.str("IssuerAssignedID"))
 	}
 
 	sum := set.get("SpecifiedTradeSettlementHeaderMonetarySummation")
@@ -323,28 +441,38 @@ func readParty(p *node) Party {
 	if p == nil {
 		return Party{}
 	}
+	addr := p.get("PostalTradeAddress")
+	contact := p.get("DefinedTradeContact")
 	out := Party{
+		Given:       true,
 		Name:        p.str("Name"),
 		TradingName: p.str("SpecifiedLegalOrganization", "TradingBusinessName"),
 		LegalID:     p.str("SpecifiedLegalOrganization", "ID"),
 		Email:       p.str("URIUniversalCommunication", "URIID"),
+		EmailScheme: strings.TrimSpace(p.attr("schemeID", "URIUniversalCommunication", "URIID")),
+		EmailGiven:  p.has("URIUniversalCommunication"),
 		Address: Address{
-			Line1:       p.str("PostalTradeAddress", "LineOne"),
-			Line2:       p.str("PostalTradeAddress", "LineTwo"),
-			Line3:       p.str("PostalTradeAddress", "LineThree"),
-			City:        p.str("PostalTradeAddress", "CityName"),
-			PostCode:    p.str("PostalTradeAddress", "PostcodeCode"),
-			Subdivision: p.str("PostalTradeAddress", "CountrySubDivisionName"),
-			Country:     p.str("PostalTradeAddress", "CountryID"),
+			Given:       addr != nil,
+			Line1:       addr.str("LineOne"),
+			Line2:       addr.str("LineTwo"),
+			Line3:       addr.str("LineThree"),
+			City:        addr.str("CityName"),
+			PostCode:    addr.str("PostcodeCode"),
+			Subdivision: addr.str("CountrySubDivisionName"),
+			Country:     addr.str("CountryID"),
 		},
 		Contact: Contact{
-			Name:  p.str("DefinedTradeContact", "PersonName"),
-			Phone: p.str("DefinedTradeContact", "TelephoneUniversalCommunication", "CompleteNumber"),
-			Email: p.str("DefinedTradeContact", "EmailURIUniversalCommunication", "URIID"),
+			Given:      contact != nil,
+			Name:       contact.str("PersonName"),
+			Department: contact.str("DepartmentName"),
+			Phone:      contact.str("TelephoneUniversalCommunication", "CompleteNumber"),
+			Email:      contact.str("EmailURIUniversalCommunication", "URIID"),
+			Both:       contact.has("PersonName") && contact.has("DepartmentName"),
 		},
 	}
 	for _, id := range p.all("ID") {
 		out.IDs = append(out.IDs, id.text)
+		out.LocalIDs = append(out.LocalIDs, id.text)
 	}
 	for _, id := range p.all("GlobalID") {
 		out.IDs = append(out.IDs, id.text)
@@ -356,6 +484,21 @@ func readParty(p *node) Party {
 		case "FC":
 			out.TaxNumber = t.text
 		}
+	}
+	return out
+}
+
+// readDocuments reads the AdditionalReferencedDocument children of n.
+func readDocuments(n *node) []Document {
+	var out []Document
+	for _, d := range n.all("AdditionalReferencedDocument") {
+		out = append(out, Document{
+			ID:          d.str("IssuerAssignedID"),
+			TypeCode:    d.str("TypeCode"),
+			Names:       len(d.all("Name")),
+			URI:         d.str("URIID"),
+			Attachments: len(d.all("AttachmentBinaryObject")),
+		})
 	}
 	return out
 }
@@ -378,16 +521,32 @@ func readLine(li *node) Line {
 	agr := li.get("SpecifiedLineTradeAgreement")
 	del := li.get("SpecifiedLineTradeDelivery")
 	set := li.get("SpecifiedLineTradeSettlement")
+	prod := li.get("SpecifiedTradeProduct")
 	l := Line{
-		ID:          li.str("AssociatedDocumentLineDocument", "LineID"),
-		Name:        li.str("SpecifiedTradeProduct", "Name"),
-		Quantity:    parseAmount(del.str("BilledQuantity")),
-		Unit:        del.attr("unitCode", "BilledQuantity"),
-		NetPrice:    parseAmount(agr.str("NetPriceProductTradePrice", "ChargeAmount")),
-		BaseQty:     parseAmount(agr.str("NetPriceProductTradePrice", "BasisQuantity")),
-		GrossPrice:  parseAmount(agr.str("GrossPriceProductTradePrice", "ChargeAmount")),
-		VATCategory: set.str("ApplicableTradeTax", "CategoryCode"),
-		VATRate:     parseAmount(firstOf(set.str("ApplicableTradeTax", "RateApplicablePercent"), set.str("ApplicableTradeTax", "ApplicablePercent"))),
+		ID:             li.str("AssociatedDocumentLineDocument", "LineID"),
+		Name:           prod.str("Name"),
+		Quantity:       parseAmount(del.str("BilledQuantity")),
+		Unit:           del.attr("unitCode", "BilledQuantity"),
+		NetPrice:       parseAmount(agr.str("NetPriceProductTradePrice", "ChargeAmount")),
+		BaseQty:        parseAmount(agr.str("NetPriceProductTradePrice", "BasisQuantity")),
+		BaseUnit:       agr.attr("unitCode", "NetPriceProductTradePrice", "BasisQuantity"),
+		GrossPrice:     parseAmount(agr.str("GrossPriceProductTradePrice", "ChargeAmount")),
+		GrossQty:       parseAmount(agr.str("GrossPriceProductTradePrice", "BasisQuantity")),
+		GrossUnit:      agr.attr("unitCode", "GrossPriceProductTradePrice", "BasisQuantity"),
+		VATType:        set.str("ApplicableTradeTax", "TypeCode"),
+		VATCategory:    set.str("ApplicableTradeTax", "CategoryCode"),
+		VATRate:        parseAmount(firstOf(set.str("ApplicableTradeTax", "RateApplicablePercent"), set.str("ApplicableTradeTax", "ApplicablePercent"))),
+		Taxes:          len(set.all("ApplicableTradeTax")),
+		Period:         readPeriod(set.get("BillingSpecifiedPeriod")),
+		StandardID:     prod.str("GlobalID"),
+		StandardScheme: strings.TrimSpace(prod.attr("schemeID", "GlobalID")),
+		Documents:      append(readDocuments(agr), readDocuments(set)...),
+	}
+	for _, k := range prod.all("DesignatedProductClassification") {
+		l.Classes = append(l.Classes, Classification{Code: k.str("ClassCode"), ListID: strings.TrimSpace(k.attr("listID", "ClassCode"))})
+	}
+	for _, a := range prod.all("ApplicableProductCharacteristic") {
+		l.Attributes = append(l.Attributes, Attribute{Name: a.str("Description"), Value: a.str("Value")})
 	}
 	// D16B: SpecifiedTradeSettlementLineMonetarySummation. ZUGFeRD 1.0 names
 	// it like the header's, which the aliases map to the header name.

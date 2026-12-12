@@ -54,8 +54,9 @@ type (
 	//	PDFA         the PDF/A-3b verdict
 	//	Invoice      the invoice judged, nil when there is none
 	//	Issues       the invoice container rules broken, errors first
-	//	Rules        the EN 16931 business rules broken, errors first,
-	//	             each Code a rule identifier such as "BR-CO-15"
+	//	Rules        the EN 16931 business rules and code lists broken,
+	//	             with XRechnung's own rules for an XRechnung, errors
+	//	             first, each Code a rule identifier such as "BR-CO-15"
 	//	RulesChecked whether EN 16931 applied: BASIC, EN 16931, EXTENDED
 	//	             and XRECHNUNG profiles of ZUGFeRD 2 and Factur-X
 	//	Visible      the XML's key values looked for in the PDF's text
