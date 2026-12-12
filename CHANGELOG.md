@@ -20,6 +20,8 @@ Everything under `internal/` may change in any release.
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-12
+
 ### Added
 
 - EN 16931 business rules. `VerifyInvoice` judges the content of a
@@ -50,7 +52,6 @@ Everything under `internal/` may change in any release.
   does not show, and its JSON gains `rules`, `rulesChecked` and `visible`.
   The WebAssembly invoice verdict gains the same fields; `visible` comes
   from the full build only.
-
 - The WebAssembly builds handle electronic invoices. Both register
   `gopdfrabVerifyInvoice(bytes)`, which returns the invoice verdict, the
   PDF/A-3b issues and the invoice found with its XML; the full build also
