@@ -22,3 +22,7 @@
 # Shell scripts must keep LF regardless of the platform they are checked out
 # on, or a Windows clone produces scripts no shell will run.
 *.sh text eol=lf
+
+# The EN 16931 rule tests edit these fixtures by exact string replacement,
+# newlines included, so a CRLF checkout on Windows would make every edit miss.
+internal/einvoice/testdata/*.xml text eol=lf

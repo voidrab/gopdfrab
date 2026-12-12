@@ -22,7 +22,7 @@ import (
 func main() {
 	js.Global().Set("gopdfrabVerify", js.FuncOf(jsapi.Verify))
 	js.Global().Set("gopdfrabConvert", js.FuncOf(jsConvert))
-	js.Global().Set("gopdfrabVerifyInvoice", js.FuncOf(jsapi.VerifyInvoice))
+	js.Global().Set("gopdfrabVerifyInvoice", js.FuncOf(jsapi.VerifyInvoiceWith(gopdfrab.VerifyInvoiceBytes)))
 	js.Global().Set("gopdfrabConvertInvoice", js.FuncOf(jsConvertInvoice))
 
 	// Signal readiness to the worker host.
