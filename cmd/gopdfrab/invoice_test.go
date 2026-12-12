@@ -70,6 +70,12 @@ func TestInvoiceEmbedVerifyExtract(t *testing.T) {
 		rows[1].Valid || rows[1].Issues[0].Code != "no-invoice" {
 		t.Errorf("rows = %+v", rows)
 	}
+	if !rows[0].RulesChecked || len(rows[0].Rules) != 0 || rows[0].Visible == nil || !rows[0].Visible.Checked {
+		t.Errorf("EN 16931 and visible results of the invoice: %+v", rows[0])
+	}
+	if !strings.Contains(stdout.String(), `"rules": []`) {
+		t.Errorf("an empty rule list is not spelled out:\n%s", stdout.String())
+	}
 	if !strings.Contains(stdout.String(), `"severity": "error"`) {
 		t.Errorf("severity is not spelled out:\n%s", stdout.String())
 	}

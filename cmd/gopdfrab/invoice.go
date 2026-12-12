@@ -58,6 +58,11 @@ type invoiceJSON struct {
 	PDFA    *gopdfrab.Result        `json:"pdfa,omitempty"`
 	Invoice *invoiceInfoJSON        `json:"invoice,omitempty"`
 	Issues  []gopdfrab.InvoiceIssue `json:"issues"`
+	// Rules are the EN 16931 business rules broken; rulesChecked says
+	// whether EN 16931 applied to the invoice's profile.
+	Rules        []gopdfrab.InvoiceIssue  `json:"rules"`
+	RulesChecked bool                     `json:"rulesChecked"`
+	Visible      *gopdfrab.InvoiceVisible `json:"visible,omitempty"`
 }
 
 // invoiceInfoJSON is what verify reports of the invoice it found.
@@ -99,7 +104,7 @@ func runInvoiceVerify(ctx context.Context, args []string, stdout, stderr io.Writ
 	var rows []invoiceJSON
 	for _, path := range paths {
 		res, err := gopdfrab.VerifyInvoiceContext(ctx, path, opts)
-		row := invoiceJSON{Path: path, Issues: res.Issues}
+		row := invoiceJSON{Path: path, Issues: res.Issues, Rules: res.Rules, RulesChecked: res.RulesChecked}
 		switch {
 		case err != nil:
 			row.Error = err.Error()
@@ -114,12 +119,19 @@ func runInvoiceVerify(ctx context.Context, args []string, stdout, stderr io.Writ
 					Guideline: inv.Guideline, ID: inv.ID, TypeCode: inv.TypeCode,
 				}
 			}
+			if res.Visible.Checked {
+				v := res.Visible
+				row.Visible = &v
+			}
 			if !res.Valid && code == exitValid {
 				code = exitInvalid
 			}
 		}
 		if row.Issues == nil {
 			row.Issues = []gopdfrab.InvoiceIssue{}
+		}
+		if row.Rules == nil {
+			row.Rules = []gopdfrab.InvoiceIssue{}
 		}
 		rows = append(rows, row)
 		if !*jsonOut {
@@ -158,6 +170,30 @@ func printInvoiceText(w io.Writer, row invoiceJSON, res gopdfrab.InvoiceResult, 
 	}
 	for _, iss := range row.Issues {
 		fmt.Fprintf(w, "  %-7s %-22s %q\n", iss.Severity, iss.Code, iss.Message)
+	}
+	if inv := row.Invoice; inv != nil {
+		if !row.RulesChecked {
+			fmt.Fprintf(w, "  en16931: not checked (applies to BASIC, EN 16931, EXTENDED and XRECHNUNG)\n")
+		} else if len(row.Rules) == 0 {
+			fmt.Fprintf(w, "  en16931: no rule broken\n")
+		}
+	}
+	for _, iss := range row.Rules {
+		fmt.Fprintf(w, "  %-7s %-22s %q\n", iss.Severity, iss.Code, iss.Message)
+	}
+	if v := row.Visible; v != nil {
+		missing := v.Missing()
+		switch {
+		case !v.HasText:
+			fmt.Fprintf(w, "  visible: the PDF shows no readable text to compare with the XML\n")
+		case len(missing) == 0:
+			fmt.Fprintf(w, "  visible: the PDF shows all %d key values of the XML\n", len(v.Fields))
+		default:
+			fmt.Fprintf(w, "  visible: the PDF does not show %d of %d key values of the XML\n", len(missing), len(v.Fields))
+			for _, f := range missing {
+				fmt.Fprintf(w, "  %-7s %-22s %q\n", "check", f.Term, f.Name+" "+f.Value+" not found in the PDF's text")
+			}
+		}
 	}
 	if !res.PDFA.Valid {
 		writeIssueList(w, res.PDFA.Issues, detail, func(distinct int) string {

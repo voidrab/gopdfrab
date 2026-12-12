@@ -3,6 +3,7 @@ package verify
 import (
 	"context"
 
+	"github.com/voidrab/gopdfrab/internal/einvoice"
 	"github.com/voidrab/gopdfrab/internal/pdf"
 	"github.com/voidrab/gopdfrab/internal/zugferd"
 )
@@ -14,9 +15,10 @@ import (
 // associated file under a fixed name and declared in the XMP metadata.
 // gopdfrab reads that invoice out (Document.Invoice), judges the container
 // (VerifyInvoice); the gopdfrab package also makes one from any PDF and an
-// XML invoice (ConvertInvoice). Whether the XML's content is a correct invoice, its sums
-// and the EN 16931 business rules, takes a business-rule validator and is
-// not judged here.
+// XML invoice (ConvertInvoice). VerifyInvoice also judges the XML's content
+// against the EN 16931 business rules (InvoiceResult.Rules). Comparing the
+// XML with the text the PDF shows needs the page text, which only the
+// gopdfrab package reads: here InvoiceResult.Visible is left unchecked.
 
 type (
 	// Invoice is an electronic invoice embedded in a PDF, as
@@ -41,11 +43,23 @@ type (
 	//
 	// Fields:
 	//
-	//	Valid   PDF/A-3 conformant, and no Issue is an error
-	//	PDFA    the PDF/A-3b verdict
-	//	Invoice the invoice judged, nil when there is none
-	//	Issues  the invoice container rules broken, errors first
+	//	Valid        PDF/A-3 conformant, and no Issue or Rule is an error
+	//	PDFA         the PDF/A-3b verdict
+	//	Invoice      the invoice judged, nil when there is none
+	//	Issues       the invoice container rules broken, errors first
+	//	Rules        the EN 16931 business rules broken, errors first
+	//	RulesChecked whether EN 16931 applied to the invoice's profile
+	//	Visible      unchecked here; see gopdfrab.Document.VerifyInvoice
 	InvoiceResult = zugferd.Result
+
+	// InvoiceVisible compares an invoice's XML with the text its PDF shows.
+	// This package leaves it unchecked; gopdfrab.Document.VerifyInvoice
+	// fills it. See the gopdfrab package for its fields.
+	InvoiceVisible = zugferd.Visible
+
+	// InvoiceField is one value of the XML looked for in the PDF's text.
+	// See the gopdfrab package for its fields.
+	InvoiceField = einvoice.Field
 
 	// InvoiceIssue is one invoice container rule broken.
 	//

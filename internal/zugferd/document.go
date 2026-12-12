@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/voidrab/gopdfrab/internal/einvoice"
 	"github.com/voidrab/gopdfrab/internal/pdf"
 	"github.com/voidrab/gopdfrab/internal/verify"
 )
@@ -45,7 +46,7 @@ type Invoice struct {
 // Result is a verdict on a document as an electronic invoice.
 type Result struct {
 	// Valid reports whether the document is a conformant hybrid invoice:
-	// PDF/A-3 conformant, and no Issue is an error.
+	// PDF/A-3 conformant, and no Issue or Rule is an error.
 	Valid bool
 	// PDFA is the verdict of the PDF/A-3 profile the document was verified
 	// against.
@@ -55,6 +56,86 @@ type Result struct {
 	// Issues are the container rules broken, errors first. PDF/A issues are
 	// in PDFA, not here.
 	Issues []Issue
+	// Rules are the EN 16931 business rules the invoice's content breaks,
+	// errors (the rules' fatal flag) first, each Code the rule's identifier
+	// such as "BR-CO-15". RulesChecked reports whether they were judged:
+	// EN 16931 applies to the BASIC, EN 16931, EXTENDED and XRECHNUNG
+	// profiles of ZUGFeRD 2 and Factur-X, not to MINIMUM, BASIC WL or
+	// ZUGFeRD 1.0, nor to XML that cannot be read.
+	Rules        []Issue
+	RulesChecked bool
+	// Visible compares the invoice's key values with the text the PDF
+	// shows. Only the gopdfrab package fills it, as it reads page text;
+	// the verify package leaves it unchecked.
+	Visible Visible
+}
+
+// Visible is the comparison of an invoice's XML with the PDF's text.
+type Visible struct {
+	// Checked reports whether the comparison ran, and HasText whether the
+	// PDF shows any text it could read: a scanned invoice has none, and its
+	// fields are then all unfound.
+	Checked bool `json:"checked"`
+	HasText bool `json:"hasText"`
+	// Fields are the values looked for, in a fixed order.
+	Fields []einvoice.Field `json:"fields"`
+}
+
+// Missing returns the fields the PDF does not show.
+func (v Visible) Missing() []einvoice.Field {
+	var out []einvoice.Field
+	for _, f := range v.Fields {
+		if !f.Found {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// rulesApply reports whether EN 16931 governs an invoice of flavor f and
+// profile p.
+func rulesApply(f Flavor, p Profile) bool {
+	if f == ZUGFeRD1 || f == UnknownFlavor {
+		return false
+	}
+	switch p {
+	case Basic, EN16931, Extended, XRechnung:
+		return true
+	}
+	return false
+}
+
+// CheckRules judges inv's content against EN 16931 when the rules apply to
+// its flavor and profile. It returns the rules broken as Issues and
+// whether they were judged.
+func CheckRules(inv *Invoice) ([]Issue, bool) {
+	if inv == nil || !rulesApply(inv.Flavor, inv.Profile) {
+		return nil, false
+	}
+	c, err := einvoice.Read(inv.XML)
+	if err != nil {
+		return nil, false
+	}
+	var out []Issue
+	for _, f := range einvoice.Rules(c) {
+		sev := Error
+		if f.Severity == einvoice.Warning {
+			sev = Warning
+		}
+		out = append(out, Issue{Code: f.Rule, Severity: sev, Message: f.Message})
+	}
+	return out, true
+}
+
+// ErrorCount returns how many of issues are errors.
+func ErrorCount(issues []Issue) int {
+	n := 0
+	for _, i := range issues {
+		if i.Severity == Error {
+			n++
+		}
+	}
+	return n
 }
 
 // ErrNoInvoice is returned by Read for a document without an embedded file
@@ -152,8 +233,9 @@ func Verify(ctx context.Context, r *pdf.Reader, p *pdf.Profile) (Result, error) 
 			}
 		}
 		out.Invoice = invoiceOf(rep, spec)
+		out.Rules, out.RulesChecked = CheckRules(out.Invoice)
 	}
-	out.Valid = res.Valid && rep.Valid()
+	out.Valid = res.Valid && rep.Valid() && ErrorCount(out.Rules) == 0
 	return out, nil
 }
 

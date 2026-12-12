@@ -22,6 +22,24 @@ Everything under `internal/` may change in any release.
 
 ### Added
 
+- EN 16931 business rules. `VerifyInvoice` judges the content of a
+  ZUGFeRD 2 or Factur-X invoice of the BASIC, EN 16931, EXTENDED or
+  XRECHNUNG profile against the core rules, the calculation rules (BR-CO),
+  the decimal rules (BR-DEC) and the rules of the VAT categories S, Z, E, AE,
+  K, G, O, L and M, following the CEN Schematron. The findings are in
+  `InvoiceResult.Rules`, coded by rule identifier, and
+  `InvoiceResult.RulesChecked` says whether the rules applied. A fatal rule
+  makes `Valid` false. The checks are written in Go and add no dependency.
+- Comparison of the XML with the visible invoice. `VerifyInvoice` in the
+  `gopdfrab` package looks for the invoice number, the dates, the totals,
+  the amount due, the payee's IBAN and the seller's VAT identifier in the
+  text of the pages, and reports in `InvoiceResult.Visible` which ones the
+  PDF does not show. This does not affect `Valid`.
+- `gopdfrab invoice verify` prints the rules broken and the values the PDF
+  does not show, and its JSON gains `rules`, `rulesChecked` and `visible`.
+  The WebAssembly invoice verdict gains the same fields; `visible` comes
+  from the full build only.
+
 - The WebAssembly builds handle electronic invoices. Both register
   `gopdfrabVerifyInvoice(bytes)`, which returns the invoice verdict, the
   PDF/A-3b issues and the invoice found with its XML; the full build also

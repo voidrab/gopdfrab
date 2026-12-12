@@ -3,6 +3,7 @@ package zugferd
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -249,5 +250,37 @@ func TestPatchXMPEmptyBag(t *testing.T) {
 	}
 	if got := startTagPrefix([]byte("<Bag/>")); got != "" {
 		t.Errorf("startTagPrefix(<Bag/>) = %q", got)
+	}
+}
+
+func TestCheckRulesBranches(t *testing.T) {
+	// ZUGFeRD 1.0 is not governed by EN 16931, whatever its profile.
+	if issues, checked := CheckRules(&Invoice{Flavor: ZUGFeRD1, Profile: EN16931}); checked || issues != nil {
+		t.Errorf("ZUGFeRD 1.0: checked %v, issues %v", checked, issues)
+	}
+	// XML the content reader cannot read is left to the container rules.
+	if issues, checked := CheckRules(&Invoice{Flavor: FacturX, Profile: EN16931, XML: []byte("<Order/>")}); checked || issues != nil {
+		t.Errorf("unreadable XML: checked %v, issues %v", checked, issues)
+	}
+	// A warning of the rules is a warning here.
+	data, err := os.ReadFile("../einvoice/testdata/standard.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	xml := string(data)
+	for _, r := range [][2]string{
+		{"<ram:CalculatedAmount>4.90</ram:CalculatedAmount>", "<ram:CalculatedAmount>4.91</ram:CalculatedAmount>"},
+		{">35.30<", ">35.31<"},
+		{"<ram:GrandTotalAmount>265.30</ram:GrandTotalAmount>", "<ram:GrandTotalAmount>265.31</ram:GrandTotalAmount>"},
+		{"<ram:DuePayableAmount>250.00</ram:DuePayableAmount>", "<ram:DuePayableAmount>250.01</ram:DuePayableAmount>"},
+	} {
+		if strings.Count(xml, r[0]) != 1 {
+			t.Fatalf("fixture has %q not once", r[0])
+		}
+		xml = strings.Replace(xml, r[0], r[1], 1)
+	}
+	issues, checked := CheckRules(&Invoice{Flavor: FacturX, Profile: EN16931, XML: []byte(xml)})
+	if !checked || len(issues) != 1 || issues[0].Code != "BR-CO-17" || issues[0].Severity != Warning || ErrorCount(issues) != 0 {
+		t.Errorf("checked %v, issues %+v", checked, issues)
 	}
 }

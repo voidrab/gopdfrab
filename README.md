@@ -113,11 +113,17 @@ reads the earlier ZUGFeRD 1.0 and 2.0 formats.
 // Create an invoice from any PDF and its XML.
 cr, err := gopdfrab.ConvertInvoice("invoice.pdf", gopdfrab.Invoice{XML: xml}) // or ConvertInvoiceBytes, doc.ConvertInvoice
 
-// Verify an invoice against PDF/A-3b and the invoice container rules.
+// Verify an invoice against PDF/A-3b, the container rules and EN 16931.
 res, err := gopdfrab.VerifyInvoice(path) // or VerifyInvoiceBytes, doc.VerifyInvoice
 fmt.Println(res.Valid, res.PDFA.Valid)   // a conformant invoice; PDF/A-3b conformance alone
 for _, iss := range res.Issues {
     fmt.Println(iss.Severity, iss.Code, iss.Message) // e.g. error xmp-file-name ...
+}
+for _, r := range res.Rules {
+    fmt.Println(r.Severity, r.Code, r.Message) // e.g. error BR-CO-15 ...
+}
+for _, f := range res.Visible.Missing() {
+    fmt.Println(f.Term, f.Name, f.Value) // e.g. BT-115 amount due for payment 119.00
 }
 
 // Read the embedded invoice.
@@ -127,7 +133,7 @@ os.WriteFile("invoice.xml", inv.XML, 0o644)
 ```
 
 ```bash
-gopdfrab invoice verify invoices/                  # PASS or FAIL per file, with invoice and PDF/A-3b issues
+gopdfrab invoice verify invoices/                  # PASS or FAIL per file, with invoice, EN 16931 and PDF/A-3b issues
 gopdfrab invoice extract -o invoice.xml in.pdf     # write the embedded XML to a file (-o - for stdout)
 gopdfrab invoice embed in.pdf invoice.xml out.pdf  # create a PDF/A-3b invoice
 ```
@@ -174,9 +180,42 @@ An `InvoiceWarning` describes a deviation that readers tolerate, such as a
 second invoice or a file name in the wrong case. Only an `InvoiceError` causes
 `Valid` to be false.
 
-gopdfrab checks the structure of the invoice container but not the content of
-the invoice. Arithmetic and the EN 16931 and XRechnung business rules are
-checked by Schematron validators such as Mustang or the KoSIT validator.
+### Checking the invoice content
+
+`VerifyInvoice` also judges the content of the XML against the business rules
+of EN 16931, with the result in `res.Rules`. The rules cover the required
+terms (BR-01 to BR-65 where they apply), the calculation of the totals
+(BR-CO), the number of decimals (BR-DEC) and the VAT categories S, Z, E, AE,
+K, G, O, L and M. Each finding is an `InvoiceIssue` whose `Code` is the rule
+identifier, such as `BR-CO-15`, and a rule whose flag is fatal is an
+`InvoiceError` that makes `Valid` false. The checks follow the semantics of
+the CEN Schematron, including its tolerance of one unit when the VAT amount of
+a category is compared with its taxable amount times the rate, and they are
+written in Go without Java or Schematron.
+
+EN 16931 applies to the BASIC, EN 16931, EXTENDED and XRECHNUNG profiles of
+ZUGFeRD 2 and Factur-X, and `res.RulesChecked` reports whether the rules were
+applied. MINIMUM and BASIC WL invoices and ZUGFeRD 1.0 are not checked. The
+national rules of XRechnung (the BR-DE rules of the German CIUS) are not
+checked yet, and neither are code lists such as currency or unit codes.
+
+### Comparing the XML with the visible invoice
+
+In Germany the XML is the binding invoice when it differs from the PDF, while
+the invoice is usually checked and approved by reading the PDF. `VerifyInvoice`
+therefore looks for the key values of the XML in the text of the pages, with
+the result in `res.Visible`. These values are the invoice number, the issue
+and due dates, the totals without and with VAT, the VAT total, the amount due,
+the payee's IBAN and the seller's VAT identifier. The search ignores white
+space and letter case and accepts the usual ways of writing amounts and
+dates, such as `1.234,56`, `1,234.56`, `05.03.2026` and `March 5, 2026`.
+
+A value that the PDF does not show is listed by `res.Visible.Missing()`. It
+does not affect `Valid`, because text drawn without a character map cannot be
+read, and a scanned PDF has no text at all (`res.Visible.HasText` is false).
+The comparison needs the page text, so it runs in the `gopdfrab` package and
+the full WebAssembly build. The `verify` package checks the rules but leaves
+`Visible` unchecked.
 
 The official FeRD sample invoices serve as a test corpus.
 `scripts/fetch-zugferd-samples.sh` downloads them into `tests/zugferd/` and
