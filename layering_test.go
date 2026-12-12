@@ -21,6 +21,7 @@ var allowedInternalImports = map[string][]string{
 	"ber":        nil,
 	"cms":        {"ber"},
 	"content":    {"pdf"},
+	"einvoice":   nil,
 	"corpustest": {"pdf"},
 	"convert":    {"arlington", "content", "fidelity", "fontedit", "fontprog", "fontsubst", "pdf", "pdfa", "raster", "verify", "writer", "zugferd"},
 	"fidelity":   {"content", "pdf", "raster"},
@@ -33,7 +34,7 @@ var allowedInternalImports = map[string][]string{
 	"raster":     {"content", "fontprog", "fontsubst", "pdf"},
 	"verify":     {"arlington", "ber", "fontprog", "pdf", "pdfa"},
 	"writer":     {"pdf"},
-	"zugferd":    {"pdf", "verify"},
+	"zugferd":    {"einvoice", "pdf", "verify"},
 }
 
 // TestPackageLayering fails when an internal package imports one it sits

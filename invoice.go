@@ -2,10 +2,12 @@ package gopdfrab
 
 import (
 	"context"
+	"math"
+	"strings"
 	"time"
 
 	"github.com/voidrab/gopdfrab/internal/convert"
-	"github.com/voidrab/gopdfrab/internal/pdf"
+	"github.com/voidrab/gopdfrab/internal/einvoice"
 	"github.com/voidrab/gopdfrab/internal/zugferd"
 )
 
@@ -16,9 +18,10 @@ import (
 // associated file under a fixed name and declared in the XMP metadata.
 // gopdfrab reads that invoice out (Document.Invoice), judges the container
 // (VerifyInvoice) and makes one from any PDF and an XML invoice
-// (ConvertInvoice). Whether the XML's content is a correct invoice, its sums
-// and the EN 16931 business rules, takes a business-rule validator and is
-// not judged here.
+// (ConvertInvoice). VerifyInvoice also judges the XML's content against the
+// EN 16931 business rules (InvoiceResult.Rules) and compares its key values
+// with the text the PDF shows (InvoiceResult.Visible): in Germany the XML
+// is the invoice when the two disagree, while people approve what they see.
 
 type (
 	// Invoice is an electronic invoice embedded in a PDF, as
@@ -46,11 +49,40 @@ type (
 	//
 	// Fields:
 	//
-	//	Valid   PDF/A-3 conformant, and no Issue is an error
-	//	PDFA    the PDF/A-3b verdict
-	//	Invoice the invoice judged, nil when there is none
-	//	Issues  the invoice container rules broken, errors first
+	//	Valid        PDF/A-3 conformant, and no Issue or Rule is an error
+	//	PDFA         the PDF/A-3b verdict
+	//	Invoice      the invoice judged, nil when there is none
+	//	Issues       the invoice container rules broken, errors first
+	//	Rules        the EN 16931 business rules broken, errors first,
+	//	             each Code a rule identifier such as "BR-CO-15"
+	//	RulesChecked whether EN 16931 applied: BASIC, EN 16931, EXTENDED
+	//	             and XRECHNUNG profiles of ZUGFeRD 2 and Factur-X
+	//	Visible      the XML's key values looked for in the PDF's text
 	InvoiceResult = zugferd.Result
+
+	// InvoiceVisible compares an invoice's XML with the text its PDF shows.
+	//
+	// Fields:
+	//
+	//	Checked whether the comparison ran
+	//	HasText whether the PDF shows text that can be read; a scan has none
+	//	Fields  the values looked for: invoice number, dates, totals,
+	//	        payee IBANs and seller VAT identifier, each when present
+	//
+	// Missing returns the fields the PDF does not show. A missing field is
+	// a prompt to look, not a verdict: the search reads the page's text,
+	// not its layout, and text drawn without a character map cannot be read.
+	InvoiceVisible = zugferd.Visible
+
+	// InvoiceField is one value of the XML looked for in the PDF's text.
+	//
+	// Fields:
+	//
+	//	Term  the EN 16931 business term, such as "BT-115"
+	//	Name  what it is, such as "amount due for payment"
+	//	Value the value as the XML has it
+	//	Found whether the PDF shows it; Page the first page, from 1
+	InvoiceField = einvoice.Field
 
 	// InvoiceIssue is one invoice container rule broken.
 	//
@@ -115,10 +147,72 @@ var (
 func (d *Document) Invoice() (*Invoice, error) { return zugferd.Read(d.r) }
 
 // VerifyInvoice judges the document as a ZUGFeRD or Factur-X invoice:
-// against PDF/A-3b, and against the rules for the embedded invoice and its
-// metadata.
+// against PDF/A-3b, against the rules for the embedded invoice and its
+// metadata, against the EN 16931 business rules, and by comparing the
+// invoice's key values with the text its pages show.
 func (d *Document) VerifyInvoice(ctx context.Context) (InvoiceResult, error) {
-	return zugferd.Verify(ctx, d.r, PDFA3B)
+	res, err := zugferd.Verify(ctx, d.r, PDFA3B)
+	if err != nil || res.Invoice == nil {
+		return res, err
+	}
+	c, err := einvoice.Read(res.Invoice.XML)
+	if err != nil {
+		return res, nil // the container rules already report unreadable XML
+	}
+	pages, hasText, err := d.pageTexts(ctx)
+	if err != nil {
+		if ctx.Err() != nil {
+			return res, ctx.Err()
+		}
+		return res, nil // a page that cannot be read leaves the comparison undone
+	}
+	res.Visible = InvoiceVisible{Checked: true, HasText: hasText, Fields: einvoice.Match(c, pages)}
+	return res, nil
+}
+
+// pageTexts returns the text of every page, with a line break where the
+// text moves to a new line and a space where it leaves a gap, and whether
+// any page shows text at all.
+func (d *Document) pageTexts(ctx context.Context) ([]string, bool, error) {
+	n, err := d.Pages()
+	if err != nil {
+		return nil, false, err
+	}
+	out := make([]string, 0, n)
+	shown := false
+	for i := 0; i < n; i++ {
+		p, err := d.Page(i)
+		if err != nil {
+			return nil, false, err
+		}
+		gs, err := p.Glyphs(ctx)
+		if err != nil {
+			return nil, false, err
+		}
+		var b strings.Builder
+		var prev *Glyph
+		for j := range gs {
+			g := &gs[j]
+			if prev != nil {
+				h := math.Max(prev.Box.Y1-prev.Box.Y0, 1)
+				switch {
+				case math.Abs(g.Box.Y0-prev.Box.Y0) > h/2:
+					b.WriteByte('\n')
+				case g.Box.X0-prev.Box.X1 > h/4 || g.Box.X1 < prev.Box.X0:
+					b.WriteByte(' ')
+				}
+			}
+			if g.Rune == 0 {
+				b.WriteByte(' ')
+			} else {
+				b.WriteRune(g.Rune)
+				shown = true
+			}
+			prev = g
+		}
+		out = append(out, b.String())
+	}
+	return out, shown, nil
 }
 
 // VerifyInvoice opens the PDF at path and judges it as an electronic
@@ -129,12 +223,12 @@ func VerifyInvoice(path string) (InvoiceResult, error) {
 
 // VerifyInvoiceContext is VerifyInvoice honouring ctx and o.Password.
 func VerifyInvoiceContext(ctx context.Context, path string, o Options) (InvoiceResult, error) {
-	r, err := pdf.OpenWithPassword(path, o.Password)
+	d, err := OpenWithPassword(path, o.Password)
 	if err != nil {
 		return InvoiceResult{}, err
 	}
-	defer r.Close()
-	return zugferd.Verify(ctx, r, PDFA3B)
+	defer d.Close()
+	return d.VerifyInvoice(ctx)
 }
 
 // VerifyInvoiceBytes is VerifyInvoice for an in-memory PDF.
@@ -145,12 +239,12 @@ func VerifyInvoiceBytes(data []byte) (InvoiceResult, error) {
 // VerifyInvoiceBytesContext is VerifyInvoiceBytes honouring ctx and
 // o.Password.
 func VerifyInvoiceBytesContext(ctx context.Context, data []byte, o Options) (InvoiceResult, error) {
-	r, err := pdf.OpenBytesWithPassword(data, o.Password)
+	d, err := OpenBytesWithPassword(data, o.Password)
 	if err != nil {
 		return InvoiceResult{}, err
 	}
-	defer r.Close()
-	return zugferd.Verify(ctx, r, PDFA3B)
+	defer d.Close()
+	return d.VerifyInvoice(ctx)
 }
 
 // ConvertInvoice converts the PDF at path to PDF/A-3b with inv embedded,
