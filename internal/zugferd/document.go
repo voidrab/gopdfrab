@@ -56,9 +56,11 @@ type Result struct {
 	// Issues are the container rules broken, errors first. PDF/A issues are
 	// in PDFA, not here.
 	Issues []Issue
-	// Rules are the EN 16931 business rules the invoice's content breaks,
+	// Rules are the EN 16931 business rules and code lists the invoice's
+	// content breaks, and for an XRechnung the rules of the German CIUS,
 	// errors (the rules' fatal flag) first, each Code the rule's identifier
-	// such as "BR-CO-15". RulesChecked reports whether they were judged:
+	// such as "BR-CO-15" or "BR-DE-15". RulesChecked reports whether they
+	// were judged:
 	// EN 16931 applies to the BASIC, EN 16931, EXTENDED and XRECHNUNG
 	// profiles of ZUGFeRD 2 and Factur-X, not to MINIMUM, BASIC WL or
 	// ZUGFeRD 1.0, nor to XML that cannot be read.

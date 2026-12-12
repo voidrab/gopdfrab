@@ -14,8 +14,10 @@ type Severity int
 const (
 	// Fatal: the invoice breaks a rule whose flag is fatal.
 	Fatal Severity = iota
-	// Warning: the invoice keeps to the rule as the CEN schematron checks
-	// it, within that check's tolerance, but not to its exact wording.
+	// Warning: the invoice breaks a rule whose flag is warning (or, for
+	// BR-DE-TMP-32, information), or keeps to a rule as the CEN schematron
+	// checks it, within that check's tolerance, but not to its exact
+	// wording.
 	Warning
 )
 
@@ -27,10 +29,12 @@ func (s Severity) String() string {
 	return "fatal"
 }
 
-// Finding is one EN 16931 business rule an invoice breaks.
+// Finding is one rule an invoice breaks.
 type Finding struct {
-	// Rule is the rule's identifier as EN 16931's CII schematron names it,
-	// such as "BR-CO-15", or "syntax" for an amount that is not a number.
+	// Rule is the rule's identifier as EN 16931's CII schematron or
+	// KoSIT's XRechnung schematron names it, such as "BR-CO-15",
+	// "BR-CL-04" or "BR-DE-15", or "syntax" for an amount that is not a
+	// number.
 	Rule     string
 	Severity Severity
 	// Message says in plain English what is wrong, naming the values.
@@ -41,9 +45,12 @@ type Finding struct {
 // xs:decimal. The rules that compute with such an amount are skipped.
 const RuleSyntax = "syntax"
 
-// Rules judges c against the EN 16931 business rules, as the CEN
-// schematron for the CII syntax states them. It returns nil when c.Syntax
-// is ZUGFeRD1, to which EN 16931 does not apply, and when c keeps every
+// Rules judges c against the EN 16931 business rules and code lists, as
+// the CEN schematron for the CII syntax states them, and against five of
+// its CII syntax rules that XRechnung makes errors. When the specification
+// identifier (BT-24) names XRechnung it also judges the rules of KoSIT's
+// XRechnung schematron (xrechnung.go). It returns nil when c.Syntax is
+// ZUGFeRD1, to which EN 16931 does not apply, and when c keeps every
 // rule. Findings come fatal first, then by rule in natural order (BR-2
 // before BR-10).
 //
@@ -53,7 +60,7 @@ func Rules(c *Content) []Finding {
 	if c == nil || c.Syntax == ZUGFeRD1 {
 		return nil
 	}
-	j := &judge{c: c}
+	j := &judge{c: c, xr: xrechnungMode(c.Guideline)}
 	j.syntax()
 	for _, r := range invoiceRules {
 		if !r.ok(c) {
@@ -85,6 +92,11 @@ func Rules(c *Content) []Finding {
 		j.category(cat)
 	}
 	j.decimals()
+	j.codeLists()
+	j.syntaxRules()
+	if j.xr != notXR {
+		j.xrechnung()
+	}
 	sort.SliceStable(j.out, func(a, b int) bool {
 		x, y := j.out[a], j.out[b]
 		if x.Severity != y.Severity {
@@ -98,6 +110,7 @@ func Rules(c *Content) []Finding {
 // judge collects the findings on one invoice.
 type judge struct {
 	c    *Content
+	xr   xrMode // which XRechnung the invoice claims to be, if any
 	out  []Finding
 	sums map[string]*catSum
 }
@@ -223,11 +236,11 @@ var invoiceRules = []struct {
 	// BR-07: an invoice names the buyer.
 	{"BR-07", func(c *Content) bool { return c.Buyer.Name != "" }, missing("the buyer name (BT-44)")},
 	// BR-08: an invoice has the seller's postal address.
-	{"BR-08", func(c *Content) bool { return !c.Seller.Address.empty() }, missing("the seller postal address (BG-5)")},
+	{"BR-08", func(c *Content) bool { return c.Seller.Address.Given }, missing("the seller postal address (BG-5)")},
 	// BR-09: the seller's postal address has a country code.
 	{"BR-09", func(c *Content) bool { return c.Seller.Address.Country != "" }, missing("the seller country code (BT-40)")},
 	// BR-10: an invoice has the buyer's postal address.
-	{"BR-10", func(c *Content) bool { return !c.Buyer.Address.empty() }, missing("the buyer postal address (BG-8)")},
+	{"BR-10", func(c *Content) bool { return c.Buyer.Address.Given }, missing("the buyer postal address (BG-8)")},
 	// BR-11: the buyer's postal address has a country code.
 	{"BR-11", func(c *Content) bool { return c.Buyer.Address.Country != "" }, missing("the buyer country code (BT-55)")},
 	// BR-12: an invoice has the sum of invoice line net amounts.
@@ -258,15 +271,6 @@ var invoiceRules = []struct {
 
 func missing(what string) func(*Content) string {
 	return func(*Content) string { return what + " is missing" }
-}
-
-func (a Address) empty() bool {
-	return a == Address{}
-}
-
-func (p Party) empty() bool {
-	return p.Name == "" && p.TradingName == "" && len(p.IDs) == 0 && p.LegalID == "" &&
-		p.VATID == "" && p.TaxNumber == "" && p.Email == "" && p.Address.empty() && p.Contact == Contact{}
 }
 
 // lineName names line i for messages.
@@ -353,6 +357,12 @@ var allowanceChargeRules = []acRule{
 	{"BR-43", lineCharge, needAmount("BT-141")},
 	// BR-44: each line charge has a reason or a reason code.
 	{"BR-44", lineCharge, needReason("BT-144", "BT-145")},
+	// BR-CO-21 to BR-CO-24 repeat BR-33, BR-38, BR-42 and BR-44, and the
+	// CEN schematron reports both.
+	{"BR-CO-21", docAllowance, needReason("BT-97", "BT-98")},
+	{"BR-CO-22", docCharge, needReason("BT-104", "BT-105")},
+	{"BR-CO-23", lineAllowance, needReason("BT-139", "BT-140")},
+	{"BR-CO-24", lineCharge, needReason("BT-144", "BT-145")},
 }
 
 func needAmount(bt string) func(AllowanceCharge) string {
@@ -415,7 +425,7 @@ var vatBreakdownRules = []struct {
 var otherRules = []func(*judge){
 	ruleBR18to20and56,
 	ruleBR49,
-	ruleBR61,
+	ruleBR50and61,
 	ruleBRCO09,
 	ruleBRCO10,
 	ruleBRCO11,
@@ -425,6 +435,18 @@ var otherRules = []func(*judge){
 	ruleBRCO15,
 	ruleBRCO16,
 	ruleBRCO17,
+	ruleBR17,
+	ruleBR29andCO19,
+	ruleBR30andCO20,
+	ruleBR51,
+	ruleBR52,
+	ruleBR54,
+	ruleBR55,
+	ruleBR57,
+	ruleBR62and63,
+	ruleBR64and65,
+	ruleBRCO03,
+	ruleBRB,
 }
 
 // ruleBR18to20and56: a seller tax representative (BG-11) has a name
@@ -432,13 +454,13 @@ var otherRules = []func(*judge){
 // identifier (BR-56).
 func ruleBR18to20and56(j *judge) {
 	r := j.c.TaxRep
-	if r.empty() {
+	if !r.Given {
 		return
 	}
 	if r.Name == "" {
 		j.fatal("BR-18", "the seller tax representative (BG-11) has no name (BT-62)")
 	}
-	if r.Address.empty() {
+	if !r.Address.Given {
 		j.fatal("BR-19", "the seller tax representative (BG-11) has no postal address (BG-12)")
 	}
 	if r.Address.Country == "" {
@@ -459,21 +481,20 @@ func ruleBR49(j *judge) {
 	}
 }
 
-// ruleBR61: a credit transfer, payment means type code 30 or 58, names
-// the payment account (BT-84).
-func ruleBR61(j *judge) {
+// ruleBR50and61: the payee's account (BG-17) of a credit transfer,
+// payment means type code 30 or 58, has a payment account identifier
+// (BT-84): BR-50 asks for one that is not blank, BR-61 for the element.
+// An empty element counts as absent here, so both rules break together;
+// without the account the CEN schematron judges neither.
+func ruleBR50and61(j *judge) {
 	for i, p := range j.c.Payments {
-		if (p.TypeCode == "30" || p.TypeCode == "58") && p.IBAN == "" && p.Account == "" {
-			j.fatal("BR-61", "payment instruction %d is a credit transfer (BT-81 %s) without a payment account identifier (BT-84)", i+1, p.TypeCode)
+		if (p.TypeCode == "30" || p.TypeCode == "58") && p.AccountGiven && p.IBAN == "" && p.Account == "" {
+			for _, rule := range []string{"BR-50", "BR-61"} {
+				j.fatal(rule, "payment instruction %d is a credit transfer (BT-81 %s) whose account (BG-17) has no payment account identifier (BT-84)", i+1, p.TypeCode)
+			}
 		}
 	}
 }
-
-// vatPrefixes are the prefixes BR-CO-09 allows on VAT identifiers: the
-// CEN schematron's list of ISO 3166-1 alpha-2 codes, with XI for Northern
-// Ireland and 1A for Kosovo, plus EL, which the rule's text allows for
-// Greece and the schematron's list omits.
-const vatPrefixes = " 1A AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BL BJ BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH EL ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XI YE YT ZA ZM ZW "
 
 // ruleBRCO09: the seller's (BT-31), the tax representative's (BT-63) and
 // the buyer's (BT-48) VAT identifiers start with a country code.
@@ -486,7 +507,9 @@ func ruleBRCO09(j *judge) {
 		if p.id == "" {
 			continue
 		}
-		if len(p.id) < 2 || !strings.Contains(vatPrefixes, " "+p.id[:2]+" ") {
+		// The CEN schematron's list is ISO 3166-1 alpha-2 with 1A and XI, as
+		// BR-CL-14's; the rule's text also allows EL for Greece.
+		if len(p.id) < 2 || !iso3166[p.id[:2]] && p.id[:2] != "EL" {
 			j.fatal("BR-CO-09", "%s %q does not start with an ISO 3166-1 alpha-2 country code", p.what, p.id)
 		}
 	}
@@ -828,6 +851,9 @@ func (j *judge) category(v vatCategory) {
 			j.fatal(v.rule(10), "VAT breakdown %d is in VAT category %s (%s) but has neither an exemption reason (BT-120) nor an exemption reason code (BT-121)", i+1, v.code, v.name)
 		case !v.exemption && has:
 			j.fatal(v.rule(10), "VAT breakdown %d is in VAT category %s (%s) but has an exemption reason (BT-120) or exemption reason code (BT-121)", i+1, v.code, v.name)
+		}
+		if v.code == "K" {
+			j.intraCommunity(i)
 		}
 	}
 

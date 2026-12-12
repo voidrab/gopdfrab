@@ -30,6 +30,17 @@ Everything under `internal/` may change in any release.
   `InvoiceResult.Rules`, coded by rule identifier, and
   `InvoiceResult.RulesChecked` says whether the rules applied. A fatal rule
   makes `Valid` false. The checks are written in Go and add no dependency.
+- EN 16931 code lists. The rules include the code-list checks (BR-CL-01 to
+  BR-CL-26) with the values of CEN's validation artefacts 1.3.17, the rules
+  that need the invoicing period, payment terms, payee, deliver-to address,
+  additional documents and item attributes (such as BR-17, BR-29, BR-30,
+  BR-51 to BR-57, BR-62 to BR-65, BR-B, BR-IC-11 and BR-IC-12), and
+  CII-SR-452, 453, 454, 465 and 466.
+- XRechnung rules. For an invoice whose guideline is XRechnung 3.0, the rules
+  of the German CIUS from KoSIT's XRechnung Schematron 2.6.0 apply too: the
+  BR-DE and BR-TMP rules, the BR-DEX rules for the extension and the
+  BR-DE-CVD rules for clean vehicles, with the severities of KoSIT's
+  validator configuration.
 - Comparison of the XML with the visible invoice. `VerifyInvoice` in the
   `gopdfrab` package looks for the invoice number, the dates, the totals,
   the amount due, the payee's IBAN and the seller's VAT identifier in the

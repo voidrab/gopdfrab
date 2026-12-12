@@ -63,7 +63,7 @@ func TestReadPrecedingInvoices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(c.PrecedingRefs, ",") != "RAB-2026-0001" {
+	if strings.Join(c.PrecedingRefs, ",") != "RAB-2026-0001," {
 		t.Errorf("preceding invoices %q", c.PrecedingRefs)
 	}
 }

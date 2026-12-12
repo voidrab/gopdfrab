@@ -47,7 +47,8 @@ type (
 	//	PDFA         the PDF/A-3b verdict
 	//	Invoice      the invoice judged, nil when there is none
 	//	Issues       the invoice container rules broken, errors first
-	//	Rules        the EN 16931 business rules broken, errors first
+	//	Rules        the EN 16931 business rules and code lists broken,
+	//	             with XRechnung's own rules for an XRechnung, errors first
 	//	RulesChecked whether EN 16931 applied to the invoice's profile
 	//	Visible      unchecked here; see gopdfrab.Document.VerifyInvoice
 	InvoiceResult = zugferd.Result
