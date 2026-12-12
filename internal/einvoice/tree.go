@@ -71,9 +71,8 @@ func parseTree(data []byte) (*node, error) {
 		case xml.CharData:
 			text.Write(t)
 		case xml.EndElement:
-			if len(stack) == 0 {
-				continue
-			}
+			// The decoder matches every end to its start, so the stack
+			// is never empty here.
 			n := stack[len(stack)-1]
 			if len(n.kids) == 0 {
 				n.text = strings.TrimSpace(text.String())
@@ -164,6 +163,3 @@ func (n *node) attr(key string, path ...string) string {
 	}
 	return ""
 }
-
-// has reports whether an element exists at path.
-func (n *node) has(path ...string) bool { return n.get(path...) != nil }

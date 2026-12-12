@@ -155,3 +155,33 @@ func TestMatchSkipsAbsentValues(t *testing.T) {
 		t.Error("Match(nil) is not nil")
 	}
 }
+
+func TestMatchNegativeAndSpacedValues(t *testing.T) {
+	c := &Content{
+		ID:       "​", // nothing to look for once folded
+		Payments: []PaymentMeans{{IBAN: "DE02 1203 0000 0000 2020 51"}},
+		Totals:   Totals{GrandTotal: parseAmount("-1234.50")},
+	}
+	got := Match(c, []string{"Gutschrift: −1.234,50 EUR auf DE02120300000000202051"})
+	yes, no := found(got)
+	if strings.Join(yes, " ") != "BT-112 BT-84" || strings.Join(no, " ") != "BT-1" {
+		t.Errorf("found %v, not found %v", yes, no)
+	}
+	if !findAny(newPage("-"), []string{"-"}) {
+		t.Error("a lone minus is not found")
+	}
+	// A leading minus is judged by the digit after it.
+	if findAny(newPage("3-5"), []string{"-5"}) || !findAny(newPage("x-5"), []string{"-5"}) {
+		t.Error("-5 judged by its minus rather than its digit")
+	}
+	if findAny(newPage("R-1.5"), []string{"r-1"}) {
+		t.Error("R-1 found inside R-1.5")
+	}
+}
+
+func TestDateFormsInYearTwoThousand(t *testing.T) {
+	d := parseDate("20000105", "102")
+	if !findAny(newPage("Datum: 05.01.00"), dateForms(d.Time)) {
+		t.Error("05.01.00 is not found for 2000-01-05")
+	}
+}

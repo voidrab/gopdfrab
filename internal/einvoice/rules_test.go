@@ -341,6 +341,10 @@ func TestRulesStandard(t *testing.T) {
 		{name: "syntax total", muts: []mut{one("<ram:GrandTotalAmount>265.30</ram:GrandTotalAmount>", "<ram:GrandTotalAmount>265,30</ram:GrandTotalAmount>")}, want: []string{RuleSyntax}},
 		{name: "syntax rate", muts: []mut{one(lineA3Rate, "<ram:RateApplicablePercent>19%</ram:RateApplicablePercent>")}, want: []string{RuleSyntax}},
 		{name: "syntax VAT", muts: []mut{one("<ram:CalculatedAmount>4.90</ram:CalculatedAmount>", "<ram:CalculatedAmount>4.9e0</ram:CalculatedAmount>")}, want: []string{RuleSyntax}},
+		{name: "syntax allowance total", muts: []mut{one("<ram:AllowanceTotalAmount>10.00</ram:AllowanceTotalAmount>", "<ram:AllowanceTotalAmount>1O.00</ram:AllowanceTotalAmount>")}, want: []string{RuleSyntax}},
+		{name: "syntax charge", muts: []mut{one("<ram:ActualAmount>8.00</ram:ActualAmount>", "<ram:ActualAmount>8,00</ram:ActualAmount>")}, want: []string{RuleSyntax}},
+		// A category with one breakdown has none when nothing is in it.
+		{name: "BR-AE-01 unused", muts: []mut{one("<ram:SpecifiedTradePaymentTerms>", `<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>0.00</ram:BasisAmount><ram:CategoryCode>AE</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent><ram:ExemptionReason>Reverse charge</ram:ExemptionReason></ram:ApplicableTradeTax><ram:SpecifiedTradePaymentTerms>`)}, want: []string{"BR-AE-01"}},
 	})
 }
 
@@ -540,6 +544,7 @@ func TestRulesOrder(t *testing.T) {
 	for _, p := range [][2]string{
 		{"BR-2", "BR-10"}, {"BR-01", "BR-CO-04"}, {"BR-CO-04", "BR-CO-10"}, {"BR-DEC-23", "BR-E-01"},
 		{"BR-S-10", RuleSyntax}, {"BR-65", "BR-AE-01"}, {"BR-IC-01", "BR-IG-01"},
+		{"BR-01", "BR-1"}, {"2", "BR-1"},
 	} {
 		if !lessRule(p[0], p[1]) || lessRule(p[1], p[0]) {
 			t.Errorf("%s should sort before %s", p[0], p[1])

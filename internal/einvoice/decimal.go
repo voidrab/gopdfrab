@@ -31,9 +31,8 @@ func parseAmount(s string) Amount {
 	if strings.Count(body, ".") > 1 || strings.Trim(body, "0123456789.") != "" {
 		return a
 	}
-	if _, ok := a.r.SetString(t); !ok {
-		return a
-	}
+	// What is left is a decimal SetString always reads.
+	a.r.SetString(t)
 	a.Set = true
 	return a
 }
@@ -60,9 +59,6 @@ func (a Amount) String() string {
 	}
 	return a.r.FloatString(2)
 }
-
-// ratString formats r with two decimals.
-func ratString(r *big.Rat) string { return r.FloatString(2) }
 
 // round2 rounds r half away from zero to two decimals, as EN 16931 rounds
 // its calculated amounts.

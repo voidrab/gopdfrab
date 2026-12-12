@@ -71,9 +71,7 @@ func parseDate(text, format string) Date {
 	case "", "102":
 	case "610":
 		layout = "200601"
-	case "616":
-		return d // year and week: not a calendar date
-	default:
+	default: // 616 (year and week) is not a calendar date
 		return d
 	}
 	if t, err := time.Parse(layout, text); err == nil {

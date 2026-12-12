@@ -2,8 +2,12 @@ package gopdfrab
 
 import (
 	"bytes"
+	"context"
+	"errors"
+	"strings"
 	"testing"
 
+	"github.com/voidrab/gopdfrab/internal/pdf"
 	"github.com/voidrab/gopdfrab/internal/pdfgen"
 )
 
@@ -122,5 +126,106 @@ func TestVerifyInvoiceBreaksBusinessRule(t *testing.T) {
 	}
 	if !codes["BR-CO-15"] {
 		t.Errorf("rules %v lack BR-CO-15", res.Rules)
+	}
+}
+
+// TestVerifyInvoiceUnreadableContent embeds XML the container accepts but
+// the content reader does not, nested deeper than it reads: neither the
+// rules nor the visible comparison run.
+func TestVerifyInvoiceUnreadableContent(t *testing.T) {
+	deep := strings.Repeat("<x>", 80) + strings.Repeat("</x>", 80)
+	xml := bytes.Replace(readInvoiceXML(t), []byte("</rsm:CrossIndustryInvoice>"), []byte(deep+"</rsm:CrossIndustryInvoice>"), 1)
+	res, err := VerifyInvoiceBytes(convertInvoice(t, Invoice{XML: xml}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Invoice == nil || res.RulesChecked || res.Visible.Checked {
+		t.Errorf("invoice %v, rules checked %v, visible %+v", res.Invoice != nil, res.RulesChecked, res.Visible)
+	}
+}
+
+// TestVerifyInvoicePageUnreadable leaves the visible comparison undone when
+// a page cannot be read, without failing the verification.
+func TestVerifyInvoicePageUnreadable(t *testing.T) {
+	doc, err := OpenBytes(convertInvoice(t, Invoice{XML: readInvoiceXML(t)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer doc.Close()
+	doc.resolvePath = func(path []string) (pdf.PDFValue, error) {
+		if path[len(path)-1] == "Pages" {
+			return nil, errors.New("boom")
+		}
+		return doc.r.ResolveGraphByPath(path)
+	}
+	res, err := doc.VerifyInvoice(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Invoice == nil || !res.RulesChecked || res.Visible.Checked {
+		t.Errorf("invoice %v, rules checked %v, visible %+v", res.Invoice != nil, res.RulesChecked, res.Visible)
+	}
+}
+
+// invoiceCountdownCtx reports cancellation from its n+1th Err call on.
+type invoiceCountdownCtx struct {
+	context.Context
+	n int
+}
+
+func (c *invoiceCountdownCtx) Err() error {
+	if c.n--; c.n < 0 {
+		return context.Canceled
+	}
+	return nil
+}
+
+// TestVerifyInvoiceCancelledPartway cancels at every point VerifyInvoice
+// looks, the reading of the page text included: each reports the
+// cancellation, until the context is looked at fewer times than it allows.
+func TestVerifyInvoiceCancelledPartway(t *testing.T) {
+	data := convertInvoice(t, Invoice{XML: readInvoiceXML(t)})
+	for n := 0; ; n++ {
+		if n > 100000 {
+			t.Fatal("VerifyInvoice never finished")
+		}
+		doc, err := OpenBytes(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := doc.VerifyInvoice(&invoiceCountdownCtx{context.Background(), n})
+		doc.Close()
+		if err == nil {
+			if !res.Visible.Checked {
+				t.Errorf("finished after %d looks without the visible comparison", n)
+			}
+			break
+		}
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("cancelled after %d looks: %v", n, err)
+		}
+	}
+}
+
+// TestPageTextsUnmappedGlyphs reads a page whose font does not say what its
+// codes mean: its glyphs are spaces, and the page shows no text.
+func TestPageTextsUnmappedGlyphs(t *testing.T) {
+	b := pdfgen.NewBuilder("%PDF-1.7\n")
+	b.Obj(1, "<< /Type /Catalog /Pages 2 0 R >>")
+	b.Obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+	b.Obj(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>")
+	b.StreamObj(4, "<<", []byte("BT /F1 10 Tf 10 100 Td <00480049> Tj ET"))
+	b.Obj(5, "<< /Type /Font /Subtype /Type0 /BaseFont /X /Encoding /Identity-H /DescendantFonts [<< /Type /Font /Subtype /CIDFontType2 /BaseFont /X /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 1000 >>] >>")
+	doc, err := OpenBytes(b.FinishClassic("<< /Size 6 /Root 1 0 R >>"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer doc.Close()
+	pages, shown, err := doc.pageTexts(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if shown || len(pages) != 1 || strings.TrimSpace(pages[0]) != "" || pages[0] == "" {
+		t.Errorf("pageTexts = %q, shown %v", pages, shown)
 	}
 }

@@ -2,6 +2,7 @@ package einvoice
 
 import (
 	"math/big"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -131,17 +132,7 @@ func isSpace(r rune) bool {
 
 // normalize folds s for searching: lower case, with every white space,
 // including the no-break spaces typesetting puts in numbers, taken out.
-func normalize(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-	for _, r := range s {
-		if unicode.IsSpace(r) || r == ' ' || r == ' ' || r == ' ' || r == '​' {
-			continue
-		}
-		b.WriteRune(unicode.ToLower(r))
-	}
-	return b.String()
-}
+func normalize(s string) string { return newPage(s).text }
 
 // findAny reports whether the page holds one of candidates standing on its
 // own. The text of a PDF often runs words together, so a value's edges are
@@ -281,8 +272,8 @@ var monthNames = [][12]string{
 func dateForms(t time.Time) []string {
 	d, m, y := t.Day(), int(t.Month()), t.Year()
 	dd, mm := pad2(d), pad2(m)
-	ds, ms := itoa(d), itoa(m)
-	yyyy, yy := itoa(y), pad2(y%100)
+	ds, ms := strconv.Itoa(d), strconv.Itoa(m)
+	yyyy, yy := strconv.Itoa(y), pad2(y%100)
 	var out []string
 	add := func(v string) {
 		for _, o := range out {
@@ -321,21 +312,7 @@ func dateForms(t time.Time) []string {
 
 func pad2(n int) string {
 	if n < 10 {
-		return "0" + itoa(n)
+		return "0" + strconv.Itoa(n)
 	}
-	return itoa(n)
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var b [20]byte
-	i := len(b)
-	for n > 0 {
-		i--
-		b[i] = byte('0' + n%10)
-		n /= 10
-	}
-	return string(b[i:])
+	return strconv.Itoa(n)
 }

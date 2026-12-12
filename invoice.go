@@ -2,6 +2,7 @@ package gopdfrab
 
 import (
 	"context"
+	"errors"
 	"math"
 	"strings"
 	"time"
@@ -174,14 +175,13 @@ func (d *Document) VerifyInvoice(ctx context.Context) (InvoiceResult, error) {
 // text moves to a new line and a space where it leaves a gap, and whether
 // any page shows text at all.
 func (d *Document) pageTexts(ctx context.Context) ([]string, bool, error) {
-	n, err := d.Pages()
-	if err != nil {
-		return nil, false, err
-	}
-	out := make([]string, 0, n)
+	var out []string
 	shown := false
-	for i := 0; i < n; i++ {
+	for i := 0; ; i++ {
 		p, err := d.Page(i)
+		if errors.Is(err, ErrPageRange) {
+			break
+		}
 		if err != nil {
 			return nil, false, err
 		}
