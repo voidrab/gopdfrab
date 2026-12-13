@@ -637,7 +637,8 @@ const result = await verify(pdfBytes, "pdfa2b");
 
 The [PDF/A check action](action/README.md) verifies PDF files in GitHub
 Actions workflows, adds an annotation for each file that fails and writes a
-job summary.
+job summary. With `mode: invoice` it checks ZUGFeRD and Factur-X e-invoices
+instead.
 
 ```yaml
 - uses: voidrab/pdfa-action@v1

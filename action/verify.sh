@@ -1,16 +1,27 @@
 #!/usr/bin/env bash
-# Runs `gopdfrab verify` for the PDF/A check action, then turns its text
-# report into step outputs, annotations and a job summary.
+# Runs `gopdfrab verify` (mode pdfa) or `gopdfrab invoice verify` (mode
+# invoice) for the PDF/A check action, then turns its text report into step
+# outputs, annotations and a job summary.
 #
-# The report format is documented in cmd/gopdfrab/report.go: a line per file
-# that starts with PASS, FAIL or ERROR and ends with the path, followed by
+# The verify report format is documented in cmd/gopdfrab/report.go: a line per
+# file that starts with PASS, FAIL or ERROR and ends with the path, followed by
 # indented issue lines, and a closing "summary: pass=N fail=N error=N files=N".
+# The invoice report (cmd/gopdfrab/invoice.go) has the same status lines, with
+# the path straight after the status, and no summary line.
 #
-# Environment: INPUT_PATHS, INPUT_PROFILE, INPUT_FAIL_ON, INPUT_ANNOTATE,
-# INPUT_SUMMARY, and the runner's RUNNER_TEMP, GITHUB_OUTPUT,
+# Environment: INPUT_MODE, INPUT_PATHS, INPUT_PROFILE, INPUT_FAIL_ON,
+# INPUT_ANNOTATE, INPUT_SUMMARY, and the runner's RUNNER_TEMP, GITHUB_OUTPUT,
 # GITHUB_STEP_SUMMARY. Written for bash 3.2 (macOS) and later.
 set -uo pipefail
 
+mode=${INPUT_MODE:-pdfa}
+case "$mode" in
+pdfa | invoice) ;;
+*)
+	echo "::error title=PDF/A check::mode must be pdfa or invoice, not \"$mode\""
+	exit 2
+	;;
+esac
 profile=${INPUT_PROFILE:-pdfa1b}
 fail_on=${INPUT_FAIL_ON:-invalid}
 case "$fail_on" in
@@ -32,8 +43,16 @@ if [ ${#paths[@]} -eq 0 ]; then
 fi
 
 report="${RUNNER_TEMP:-/tmp}/gopdfrab-report.txt"
-gopdfrab verify --profile "$profile" "${paths[@]}" >"$report" 2>&1
-code=$?
+if [ "$mode" = invoice ]; then
+	# Invoices are always judged against PDF/A-3b; profile does not apply.
+	gopdfrab invoice verify "${paths[@]}" >"$report" 2>&1
+	code=$?
+	label="E-invoice"
+else
+	gopdfrab verify --profile "$profile" "${paths[@]}" >"$report" 2>&1
+	code=$?
+	label="PDF/A $profile"
+fi
 cat "$report"
 
 # Exit codes: 0 every file conforms, 1 a file does not, 2 an error (a file or
@@ -43,6 +62,14 @@ num() { echo "$summary_line" | sed -n "s/.*$1=\([0-9]*\).*/\1/p"; }
 passed=$(num pass)
 failed=$(num fail)
 errored=$(num error)
+if [ "$mode" = invoice ]; then
+	# No summary line: count the status lines. Each starts the line, so an
+	# issue line (always indented) is never counted.
+	passed=$(grep -c '^PASS  ' "$report")
+	failed=$(grep -c '^FAIL  ' "$report")
+	errored=$(grep -c '^ERROR ' "$report")
+	[ $((passed + failed + errored)) -gt 0 ] && summary_line=counted
+fi
 passed=${passed:-0}
 failed=${failed:-0}
 errored=${errored:-0}
@@ -87,11 +114,12 @@ if [ "${INPUT_ANNOTATE:-true}" = true ]; then
 	head_line=""
 	details=""
 	lines=0
+	code_seen=""
 	flush() {
 		if [ -n "$status" ] && [ "$shown" -lt 10 ]; then
 			local more=""
 			[ "$lines" -gt 8 ] && more=$'\n'"... and $((lines - 8)) more lines in the job log"
-			echo "::error file=$(escape_prop "$file"),title=$(escape_prop "PDF/A $profile: $head_line")::$(escape_data "$details$more")"
+			echo "::error file=$(escape_prop "$file"),title=$(escape_prop "$label: $head_line")::$(escape_data "$details$more")"
 			shown=$((shown + 1))
 		fi
 		status=""
@@ -104,10 +132,17 @@ if [ "${INPUT_ANNOTATE:-true}" = true ]; then
 			flush
 			status=FAIL
 			rest=${line#FAIL  }
-			# "issues=N distinct=N  path": the path is everything after the
-			# two blanks that end the counts.
-			head_line="${rest%%  *}"
-			file=${rest#*  }
+			if [ "$mode" = invoice ]; then
+				# "path" alone; the title takes the first error code below.
+				file=$rest
+				head_line="not a valid e-invoice"
+				code_seen=""
+			else
+				# "issues=N distinct=N  path": the path is everything after
+				# the two blanks that end the counts.
+				head_line="${rest%%  *}"
+				file=${rest#*  }
+			fi
 			;;
 		"ERROR "*)
 			flush
@@ -121,6 +156,16 @@ if [ "${INPUT_ANNOTATE:-true}" = true ]; then
 				if [ "$lines" -le 8 ]; then
 					trimmed=${line#"${line%%[![:space:]]*}"}
 					details="$details${details:+$'\n'}$trimmed"
+				fi
+				# Invoice issue lines read `error   <code>   "message"`: the
+				# title names the first error's code.
+				if [ "$mode" = invoice ] && [ "$status" = FAIL ] && [ -z "$code_seen" ]; then
+					case "${line#"${line%%[![:space:]]*}"}" in
+					"error "*)
+						read -r _ head_line _ <<<"$line"
+						code_seen=1
+						;;
+					esac
 				fi
 			fi
 			;;
@@ -137,9 +182,15 @@ if [ "${INPUT_SUMMARY:-true}" = true ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; the
 	*) icon="⚠️" ;;
 	esac
 	{
-		echo "## $icon PDF/A check ($profile)"
-		echo
-		echo "| Conformant | Not conformant | Unreadable |"
+		if [ "$mode" = invoice ]; then
+			echo "## $icon E-invoice check (ZUGFeRD / Factur-X)"
+			echo
+			echo "| Valid | Not valid | Unreadable |"
+		else
+			echo "## $icon PDF/A check ($profile)"
+			echo
+			echo "| Conformant | Not conformant | Unreadable |"
+		fi
 		echo "| ---: | ---: | ---: |"
 		echo "| $passed | $failed | $errored |"
 		echo
