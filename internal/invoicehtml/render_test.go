@@ -58,9 +58,9 @@ func TestRenderContent(t *testing.T) {
 		name, lang string
 		want       []string
 	}{
-		{"standard", "de", []string{`<html lang="de">`, "Rechnung RAB-2026-0042", "2026-12-10", "Stück", "10 <abbr", "DE02120300000000202051", "SEPA-Überweisung", "&nbsp;€"}},
-		{"standard", "en", []string{`<html lang="en">`, "Commercial invoice RAB-2026-0042", "piece", "SEPA credit transfer", "€"}},
-		{"xrechnung", "de", []string{"Käuferreferenz / Leitweg-ID", "Zahlungsbedingungen", "Verkäufer", "Käufer"}},
+		{"standard", "de", []string{`<html lang="de">`, "Rechnung RAB-2026-0042", "10.12.2026", "Stück", "10 <abbr", "DE02120300000000202051", "SEPA-Überweisung", "&nbsp;€"}},
+		{"standard", "en", []string{`<html lang="en">`, "Commercial invoice RAB-2026-0042", "2026-12-10", "piece", "SEPA credit transfer", "€"}},
+		{"xrechnung", "de", []string{"Elektronische Adresse: 04011000-12345-67", "Käuferreferenz / Leitweg-ID", "Zahlungsbedingungen", "Verkäufer", "Käufer"}},
 	}
 	for _, tt := range tests {
 		got, err := Render(readInvoice(t, tt.name), tt.lang)

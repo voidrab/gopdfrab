@@ -1,5 +1,7 @@
 package invoicehtml
 
+import "github.com/voidrab/gopdfrab/internal/einvoice"
+
 // text holds the words of one language.
 type text struct {
 	lang string // the HTML lang attribute
@@ -18,6 +20,7 @@ type text struct {
 
 	seller, buyer, payee, taxRep, shipTo string
 	vatID, taxNumber, legalID, email     string
+	endpoint                             string
 	phone, contact, ids                  string
 	tradingName                          string
 
@@ -55,7 +58,7 @@ var german = text{
 	currency: "Währung", preceding: "Vorherige Rechnung", guideline: "Spezifikation",
 
 	seller: "Verkäufer", buyer: "Käufer", payee: "Zahlungsempfänger", taxRep: "Steuervertreter", shipTo: "Lieferanschrift",
-	vatID: "USt-IdNr.", taxNumber: "Steuernummer", legalID: "Registernummer", email: "E-Mail",
+	vatID: "USt-IdNr.", taxNumber: "Steuernummer", legalID: "Registernummer", email: "E-Mail", endpoint: "Elektronische Adresse",
 	phone: "Telefon", contact: "Kontakt", ids: "Kennung", tradingName: "Handelsname",
 
 	lines: "Positionen",
@@ -110,7 +113,7 @@ var english = text{
 	currency: "Currency", preceding: "Preceding invoice", guideline: "Specification",
 
 	seller: "Seller", buyer: "Buyer", payee: "Payee", taxRep: "Tax representative", shipTo: "Deliver to",
-	vatID: "VAT ID", taxNumber: "Tax number", legalID: "Registration number", email: "Email",
+	vatID: "VAT ID", taxNumber: "Tax number", legalID: "Registration number", email: "Email", endpoint: "Electronic address",
 	phone: "Phone", contact: "Contact", ids: "Identifier", tradingName: "Trading name",
 
 	lines: "Lines",
@@ -155,4 +158,14 @@ var english = text{
 		"MTR": "m", "KMT": "km", "CMT": "cm", "MMT": "mm", "MTK": "m²", "MTQ": "m³", "LTR": "l", "MLT": "ml",
 		"KWH": "kWh", "LS": "lump sum", "SET": "set", "P1": "percent", "NPR": "pair", "XBX": "box", "XPK": "pack",
 	},
+}
+
+// day writes a date the way the language does: German as 10.12.2026,
+// English as ISO 8601, which reads the same everywhere. A date that is
+// not one is kept as Date.String gives it.
+func (t *text) day(d einvoice.Date) string {
+	if t.lang == "de" && d.Set && d.Format == "102" {
+		return d.Time.Format("02.01.2006")
+	}
+	return d.String()
 }

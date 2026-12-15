@@ -108,12 +108,12 @@ func (w *writer) document(c *einvoice.Content) {
 	w.raw("<table class=\"meta\">\n")
 	w.rowIf(t.number, c.ID)
 	w.row(t.typ, esc(w.typeName(c.TypeCode)))
-	w.rowIf(t.issueDate, c.IssueDate.String())
-	w.rowIf(t.deliveryDate, c.DeliveryDate.String())
-	if p := c.InvoicePeriod; p.Given && (p.Start.String() != "" || p.End.String() != "") {
-		w.row(t.period, esc(t.fromTo(p.Start.String(), p.End.String())))
+	w.rowIf(t.issueDate, t.day(c.IssueDate))
+	w.rowIf(t.deliveryDate, t.day(c.DeliveryDate))
+	if p := c.InvoicePeriod; p.Given && (t.day(p.Start) != "" || t.day(p.End) != "") {
+		w.row(t.period, esc(t.fromTo(t.day(p.Start), t.day(p.End))))
 	}
-	w.rowIf(t.dueDate, c.DueDate.String())
+	w.rowIf(t.dueDate, t.day(c.DueDate))
 	w.rowIf(t.buyerRef, c.BuyerRef)
 	w.rowIf(t.contractRef, c.ContractRef)
 	for _, ref := range c.PrecedingRefs {
@@ -192,7 +192,13 @@ func (w *writer) party(label string, p einvoice.Party) {
 	labelled(t.vatID, p.VATID)
 	labelled(t.taxNumber, p.TaxNumber)
 	labelled(t.legalID, p.LegalID)
-	labelled(t.email, p.Email)
+	// BT-34 and BT-49 are electronic addresses: an email address only
+	// under scheme EM, otherwise a Leitweg-ID, a Peppol ID and the like.
+	if p.EmailScheme == "EM" || p.EmailScheme == "" {
+		labelled(t.email, p.Email)
+	} else {
+		labelled(t.endpoint, p.Email)
+	}
 	if c := p.Contact; c.Name != "" || c.Department != "" || c.Phone != "" || c.Email != "" {
 		who := c.Name
 		if who == "" {
@@ -225,8 +231,8 @@ func (w *writer) lines(c *einvoice.Content) {
 		w.raw("<tr>")
 		w.cell("td", "", esc(l.ID))
 		item := esc(l.Name)
-		if p := l.Period; p.Given && (p.Start.String() != "" || p.End.String() != "") {
-			item += "<br><small>" + esc(t.fromTo(p.Start.String(), p.End.String())) + "</small>"
+		if p := l.Period; p.Given && (t.day(p.Start) != "" || t.day(p.End) != "") {
+			item += "<br><small>" + esc(t.fromTo(t.day(p.Start), t.day(p.End))) + "</small>"
 		}
 		for _, ac := range l.Allowances {
 			item += "<br><small>" + esc(w.acText(ac, false)) + "</small>"
