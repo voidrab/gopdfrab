@@ -2,6 +2,7 @@ package invoiceexport
 
 import (
 	"bytes"
+	"encoding/csv"
 	"errors"
 	"flag"
 	"os"
@@ -279,5 +280,71 @@ func TestBelegfeldAndQuote(t *testing.T) {
 	}
 	if got := quote("a\"b\r\nc"); got != `"a""b c"` {
 		t.Errorf("quote = %q", got)
+	}
+}
+
+func TestTextCell(t *testing.T) {
+	for in, want := range map[string]string{
+		"":            "",
+		"RE-1":        "RE-1",
+		"=1+1":        "'=1+1",
+		"+49 30":      "'+49 30",
+		"-cmd":        "'-cmd",
+		"@SUM(A1)":    "'@SUM(A1)",
+		"\tx":         "'\tx",
+		"\rx":         "'\rx",
+		"a=b":         "a=b",
+		" =1":         " =1",
+		"Müller GmbH": "Müller GmbH",
+	} {
+		if got := textCell(in); got != want {
+			t.Errorf("textCell(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestCSVFormulaInjection pins that text a spreadsheet would run as a formula
+// is defused, in the invoice and the line columns, and that amounts and dates
+// stay numeric-looking, a negative amount included.
+func TestCSVFormulaInjection(t *testing.T) {
+	c := load(t, "standard")
+	c.ID = "=HYPERLINK(\"http://evil\")"
+	c.Seller.Name = "+Seller"
+	c.Seller.VATID = "-DE1"
+	c.Buyer.Name = "@Buyer"
+	c.BuyerRef = "\tref"
+	c.Payments = []einvoice.PaymentMeans{{IBAN: "=IBAN"}}
+	c.Totals.DuePayable = mustAmount(t, "-5.00")
+	c.Totals.GrandTotal = mustAmount(t, "+7.50")
+	c.Lines = []einvoice.Line{{ID: "=1", Name: "-Item", Unit: "@x", VATCategory: "S", NetPrice: mustAmount(t, "-2.00"), Quantity: mustAmount(t, "-1")}}
+
+	var b bytes.Buffer
+	if err := CSV([]*einvoice.Content{c}, &b, CSVOptions{Lines: true}); err != nil {
+		t.Fatal(err)
+	}
+	r := csv.NewReader(&b)
+	r.Comma = ';'
+	rows, err := r.ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, row := rows[0], rows[1]
+	col := func(name string) string {
+		for i, h := range head {
+			if h == name {
+				return row[i]
+			}
+		}
+		t.Fatalf("no column %s", name)
+		return ""
+	}
+	for name, want := range map[string]string{
+		"number": "'=HYPERLINK(\"http://evil\")", "sellerName": "'+Seller", "sellerVatId": "'-DE1", "buyerName": "'@Buyer",
+		"buyerReference": "'\tref", "iban": "'=IBAN", "lineId": "'=1", "lineName": "'-Item", "unitCode": "'@x",
+		"amountDue": "-5,00", "grossTotal": "+7,50", "netPrice": "-2,00", "quantity": "-1", "issueDate": "2026-12-10",
+	} {
+		if got := col(name); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
 	}
 }

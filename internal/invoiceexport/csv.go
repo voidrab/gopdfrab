@@ -32,12 +32,29 @@ var csvLineColumns = []string{
 	"lineId", "lineName", "quantity", "unitCode", "netPrice", "vatCategory", "vatRate", "lineNetAmount",
 }
 
+// textCell returns s for a spreadsheet cell of text. A spreadsheet reads a
+// cell that starts with =, +, - or @ as a formula, and one that starts with a
+// tab or a carriage return can hide one, so such a text, which an invoice's
+// sender chose, gets a leading apostrophe: the spreadsheet shows the text
+// as it is and the apostrophe is not part of it. Amounts and dates are not
+// text and are never given one.
+func textCell(s string) string {
+	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+		return "'" + s
+	}
+	return s
+}
+
 // CSV writes a header row and then a row for each invoice in cs, or for each
 // of their lines with o.Lines. The columns are number, issueDate, dueDate,
 // sellerName, sellerVatId, buyerName, currency, netTotal, vatTotal,
 // grossTotal, amountDue, iban (the first payment account's) and
 // buyerReference; in lines mode lineId, lineName, quantity, unitCode,
 // netPrice, vatCategory, vatRate and lineNetAmount follow. Dates are ISO 8601.
+// A text that starts with =, +, - or @, a tab or a carriage return is written
+// with a leading apostrophe so that a spreadsheet does not run it as a
+// formula; amounts and dates are written as they are, a negative amount
+// included.
 func CSV(cs []*einvoice.Content, w io.Writer, o CSVOptions) error {
 	cw := csv.NewWriter(w)
 	cw.Comma = ';'
@@ -70,9 +87,9 @@ func CSV(cs []*einvoice.Content, w io.Writer, o CSVOptions) error {
 			}
 		}
 		row := []string{
-			c.ID, isoDate(c.IssueDate), isoDate(c.DueDate), c.Seller.Name, c.Seller.VATID, c.Buyer.Name,
-			c.Currency, num(c.Totals.TaxBasis), num(c.Totals.TaxTotal), num(c.Totals.GrandTotal),
-			num(c.Totals.DuePayable), iban, c.BuyerRef,
+			textCell(c.ID), isoDate(c.IssueDate), isoDate(c.DueDate), textCell(c.Seller.Name), textCell(c.Seller.VATID),
+			textCell(c.Buyer.Name), textCell(c.Currency), num(c.Totals.TaxBasis), num(c.Totals.TaxTotal),
+			num(c.Totals.GrandTotal), num(c.Totals.DuePayable), textCell(iban), textCell(c.BuyerRef),
 		}
 		if !o.Lines {
 			if err := cw.Write(row); err != nil {
@@ -82,7 +99,8 @@ func CSV(cs []*einvoice.Content, w io.Writer, o CSVOptions) error {
 		}
 		for _, l := range c.Lines {
 			r := append(append([]string{}, row...),
-				l.ID, l.Name, num(l.Quantity), l.Unit, num(l.NetPrice), l.VATCategory, num(l.VATRate), num(l.NetAmount))
+				textCell(l.ID), textCell(l.Name), num(l.Quantity), textCell(l.Unit), num(l.NetPrice),
+				textCell(l.VATCategory), num(l.VATRate), num(l.NetAmount))
 			if err := cw.Write(r); err != nil {
 				return err
 			}
