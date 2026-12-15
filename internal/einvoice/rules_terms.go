@@ -18,15 +18,22 @@ func ruleBR17(j *judge) {
 	if !p.Given {
 		return
 	}
+	// The UBL schematron compares the payee's name with the seller's
+	// trading name (BT-28), not its name (BT-27), and does not look at the
+	// legal registration identifier.
+	sellerName, ubl := s.Name, j.c.Syntax == UBL
+	if ubl {
+		sellerName = s.TradingName
+	}
 	var why string
 	switch {
 	case p.Name == "":
 		why = "has no name (BT-59)"
-	case p.Name == s.Name:
+	case p.Name == sellerName:
 		why = fmt.Sprintf("has the seller's name %q", p.Name)
 	case shared(p.LocalIDs, s.LocalIDs) != "":
 		why = fmt.Sprintf("has the seller's identifier %q", shared(p.LocalIDs, s.LocalIDs))
-	case p.LegalID != "" && p.LegalID == s.LegalID:
+	case !ubl && p.LegalID != "" && p.LegalID == s.LegalID:
 		why = fmt.Sprintf("has the seller's legal registration identifier %q", p.LegalID)
 	default:
 		return
@@ -202,19 +209,32 @@ func (j *judge) intraCommunity(i int) {
 // ruleBRB: an invoice with VAT category B, Italian split payment, is
 // domestic Italian (BR-B-01): every country code in it is IT; and it has
 // nothing in category S (BR-B-02). Like the schematron, these look at
-// every CountryID and CategoryCode in the document.
+// every country code and VAT category code in the document: CountryID and
+// CategoryCode in CII, IdentificationCode and the ID of a TaxCategory or
+// ClassifiedTaxCategory in UBL.
 func ruleBRB(j *judge) {
 	var hasB, hasS bool
 	var foreign []string
-	j.c.root.walk(func(n *node, _ []*node) {
-		switch n.name {
-		case "CategoryCode":
-			hasB = hasB || n.text == "B"
-			hasS = hasS || n.text == "S"
-		case "CountryID":
-			if n.text != "IT" {
-				foreign = append(foreign, fmt.Sprintf("%q", n.text))
-			}
+	ubl := j.c.Syntax == UBL
+	country := func(n *node) {
+		if n.text != "IT" {
+			foreign = append(foreign, fmt.Sprintf("%q", n.text))
+		}
+	}
+	category := func(n *node) {
+		hasB = hasB || n.text == "B"
+		hasS = hasS || n.text == "S"
+	}
+	j.c.root.walk(func(n *node, up []*node) {
+		switch {
+		case ubl && n.name == "IdentificationCode":
+			country(n)
+		case ubl && n.name == "ID" && (nameAt(up, 1) == "TaxCategory" || nameAt(up, 1) == "ClassifiedTaxCategory"):
+			category(n)
+		case !ubl && n.name == "CategoryCode":
+			category(n)
+		case !ubl && n.name == "CountryID":
+			country(n)
 		}
 	})
 	if !hasB {

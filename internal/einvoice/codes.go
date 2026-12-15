@@ -291,3 +291,22 @@ const easCodes = "" +
 	"0246 0248 9910 9913 9914 9915 9918 9919 9920 9922 9923 9924 9925 9926 9927 9928 9929 9930 " +
 	"9931 9932 9933 9934 9935 9936 9937 9938 9939 9940 9941 9942 9943 9944 9945 9946 9947 9948 " +
 	"9949 9950 9951 9952 9953 9957 9959 9960 AN AQ AS AU EM"
+
+// The code lists in which the CEN Schematron for UBL differs from the one for
+// CII, taken from ubl/schematron/codelist/EN16931-UBL-codes.sch of the same
+// repository (its master of 2026-12, which holds every other list as above).
+
+// untdid1001InvoiceCodes are the UNTDID 1001 types of a cbc:InvoiceTypeCode,
+// untdid1001CreditNoteCodes those of a cbc:CreditNoteTypeCode (BR-CL-01).
+const untdid1001InvoiceCodes = "" +
+	"71 80 81 82 84 102 130 202 203 204 211 218 219 295 325 326 331 380 382 383 384 385 386 387 " +
+	"388 389 390 393 394 395 456 457 471 472 473 500 501 527 553 575 623 633 751 780 817 870 " +
+	"875 876 877 935"
+
+const untdid1001CreditNoteCodes = "81 83 261 262 296 308 381 396 420 458 502 503 532"
+
+// untdid2005Codes are the UNTDID 2005 date or time function codes of the
+// value added tax point date code in UBL (BR-CL-06), 3 for the invoice
+// document issue date, 35 for the delivery date and 432 for the paid to
+// date: the counterparts of 2475's 5, 29 and 72.
+const untdid2005Codes = "3 35 432"

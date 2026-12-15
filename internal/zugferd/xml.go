@@ -20,6 +20,23 @@ const (
 	zf1Root      = "CrossIndustryDocument"
 )
 
+// ublNamespaces are the namespaces of OASIS UBL 2.1's Invoice and CreditNote
+// roots. UBL is a syntax of EN 16931, but neither ZUGFeRD nor Factur-X may
+// carry it: both require CII.
+var ublNamespaces = map[string]string{
+	"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2":    "Invoice",
+	"urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2": "CreditNote",
+}
+
+// rootProblem says why an unknown root is not an invoice's: it is a UBL
+// invoice, which the container does not take, or no invoice syntax at all.
+func (x XMLInfo) rootProblem() string {
+	if ublNamespaces[x.Namespace] == x.Root && x.Root != "" {
+		return fmt.Sprintf("the invoice's root element is the UBL {%s}%s, but ZUGFeRD and Factur-X require a CII CrossIndustryInvoice (or, for ZUGFeRD 1.0, a CrossIndustryDocument); a UBL invoice such as XRechnung UBL or Peppol BIS cannot be embedded as it is", x.Namespace, x.Root)
+	}
+	return fmt.Sprintf("the invoice's root element is {%s}%s, not a CII CrossIndustryInvoice or ZUGFeRD 1.0 CrossIndustryDocument", x.Namespace, x.Root)
+}
+
 // XMLInfo is what Inspect reads from an invoice's XML.
 type XMLInfo struct {
 	// Root is the root element's local name and Namespace its namespace.

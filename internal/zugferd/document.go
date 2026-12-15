@@ -254,7 +254,7 @@ func Prepare(inv Invoice, now time.Time) (AttachOptions, Metadata, error) {
 		return bad("%v", err)
 	}
 	if x.Flavor == UnknownFlavor {
-		return bad("the root element is {%s}%s, not a CII CrossIndustryInvoice or ZUGFeRD 1.0 CrossIndustryDocument", x.Namespace, x.Root)
+		return bad("%s", x.rootProblem())
 	}
 	f := inv.Flavor
 	switch {

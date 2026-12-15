@@ -188,7 +188,7 @@ func Check(in Input) Report {
 		r.XML = x
 	}
 	if x.Flavor == UnknownFlavor {
-		add(CodeXMLRoot, Error, "the invoice's root element is {%s}%s, not a CII CrossIndustryInvoice or ZUGFeRD 1.0 CrossIndustryDocument", x.Namespace, x.Root)
+		add(CodeXMLRoot, Error, "%s", x.rootProblem())
 		return sorted(r)
 	}
 	switch {

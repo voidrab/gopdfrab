@@ -1,8 +1,8 @@
-// Package einvoice reads the content of a Cross Industry Invoice: the
-// business terms of EN 16931 (amounts, parties, dates, payment details) as
-// ZUGFeRD and Factur-X carry them. It judges that content against the
-// EN 16931 business rules (Rules) and against the text a PDF shows
-// (Match).
+// Package einvoice reads the content of a Cross Industry Invoice or a UBL
+// invoice: the business terms of EN 16931 (amounts, parties, dates, payment
+// details) as ZUGFeRD, Factur-X, XRechnung and Peppol carry them. It judges
+// that content against the EN 16931 business rules (Rules) and against the
+// text a PDF shows (Match).
 //
 // The container, how the XML sits in the PDF, is internal/zugferd's.
 package einvoice
@@ -16,10 +16,12 @@ import (
 	"strings"
 )
 
-// node is one element of the XML, by local name: CII's namespaces are
-// fixed by its root, so the prefixes carry nothing the names don't.
+// node is one element of the XML, by local name: CII's and UBL's
+// namespaces are fixed by their roots, so the prefixes carry nothing the
+// names don't.
 type node struct {
 	name  string
+	space string // the namespace, for the root: UBL's two roots share a name with nothing else
 	attrs map[string]string
 	text  string // the text of an element without children, trimmed
 	raw   string // that text as written, for rules that read its whitespace
@@ -54,7 +56,7 @@ func parseTree(data []byte) (*node, error) {
 			if len(stack) >= maxDepth {
 				return nil, fmt.Errorf("%w: nested deeper than %d elements", errNotXML, maxDepth)
 			}
-			n := &node{name: alias(t.Name.Local)}
+			n := &node{name: alias(t.Name.Local), space: t.Name.Space}
 			for _, a := range t.Attr {
 				if n.attrs == nil {
 					n.attrs = map[string]string{}

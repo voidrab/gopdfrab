@@ -16,6 +16,11 @@ const (
 	// ZUGFeRD1 is ZUGFeRD 1.0's CrossIndustryDocument. Its content is read
 	// for Match, but EN 16931 predates it and its rules do not apply.
 	ZUGFeRD1
+	// UBL is OASIS UBL 2.1, an Invoice or a CreditNote, the syntax of
+	// XRechnung UBL and Peppol BIS Billing 3.0, to which EN 16931's UBL
+	// binding applies. Its dates are read as CII's format 102 and its
+	// note subject codes are dropped from the notes.
+	UBL
 )
 
 // Content is the business content of an invoice, by EN 16931 business
@@ -290,13 +295,17 @@ type Totals struct {
 	DuePayable     Amount // BT-115 amount due for payment
 }
 
-// Read reads the content of a CII D16B or ZUGFeRD 1.0 invoice. It fails
-// only when data is not well-formed XML or its root is neither; missing
-// terms are left empty, for Rules to report.
+// Read reads the content of a CII D16B, ZUGFeRD 1.0 or UBL 2.1 invoice
+// (Invoice or CreditNote). It fails only when data is not well-formed XML
+// or its root is none of them; missing terms are left empty, for Rules to
+// report.
 func Read(data []byte) (*Content, error) {
 	root, err := parseTree(data)
 	if err != nil {
 		return nil, err
+	}
+	if root.space == ublInvoiceNS && root.name == "Invoice" || root.space == ublCreditNoteNS && root.name == "CreditNote" {
+		return readUBL(root), nil
 	}
 	c := &Content{root: root}
 	switch root.name {
@@ -305,7 +314,7 @@ func Read(data []byte) (*Content, error) {
 		// tells them apart by namespace.
 		c.Syntax = CII
 	default:
-		return nil, fmt.Errorf("%w: the root element is %s, not a Cross Industry Invoice", errNotXML, root.name)
+		return nil, fmt.Errorf("%w: the root element is %s, not a Cross Industry Invoice or a UBL Invoice or CreditNote", errNotXML, root.name)
 	}
 	if isZF1(data) {
 		c.Syntax = ZUGFeRD1

@@ -46,13 +46,14 @@ type Finding struct {
 const RuleSyntax = "syntax"
 
 // Rules judges c against the EN 16931 business rules and code lists, as
-// the CEN schematron for the CII syntax states them, and against five of
-// its CII syntax rules that XRechnung makes errors. When the specification
-// identifier (BT-24) names XRechnung it also judges the rules of KoSIT's
-// XRechnung schematron (xrechnung.go). It returns nil when c.Syntax is
-// ZUGFeRD1, to which EN 16931 does not apply, and when c keeps every
-// rule. Findings come fatal first, then by rule in natural order (BR-2
-// before BR-10).
+// the CEN schematron for its syntax states them, and, for CII, against five
+// of its syntax rules that XRechnung makes errors (CII-SR-452 to 466; the
+// UBL-SR, UBL-CR and UBL-DT rules of the UBL schematron are not judged).
+// When the specification identifier (BT-24) names XRechnung it also judges
+// the rules of KoSIT's XRechnung schematron (xrechnung.go). It returns nil
+// when c.Syntax is ZUGFeRD1, to which EN 16931 does not apply, and when c
+// keeps every rule. Findings come fatal first, then by rule in natural
+// order (BR-2 before BR-10).
 //
 // Rules judges whatever it is given: a caller holding a MINIMUM or BASIC
 // WL invoice, which need not carry lines, should not ask.
@@ -92,8 +93,12 @@ func Rules(c *Content) []Finding {
 		j.category(cat)
 	}
 	j.decimals()
-	j.codeLists()
-	j.syntaxRules()
+	if c.Syntax == UBL {
+		j.ublCodeLists()
+	} else {
+		j.codeLists()
+		j.syntaxRules()
+	}
 	if j.xr != notXR {
 		j.xrechnung()
 	}
@@ -224,6 +229,9 @@ var invoiceRules = []struct {
 	{"BR-03", func(c *Content) bool { return c.IssueDate.Text != "" && c.IssueDate.Format == "102" }, func(c *Content) string {
 		if c.IssueDate.Text == "" {
 			return "the invoice issue date (BT-2) is missing"
+		}
+		if c.Syntax == UBL {
+			return fmt.Sprintf("the invoice issue date (BT-2) %q is not a date (YYYY-MM-DD)", c.IssueDate.Text)
 		}
 		return fmt.Sprintf("the invoice issue date (BT-2) %q has format %q, not 102 (YYYYMMDD)", c.IssueDate.Text, c.IssueDate.Format)
 	}},
