@@ -15,7 +15,7 @@ import (
 )
 
 // runInvoice dispatches the invoice subcommands, for ZUGFeRD and Factur-X
-// electronic invoices: verify, extract, embed and show.
+// electronic invoices: verify, extract, embed, show and export.
 func runInvoice(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		invoiceUsage(stderr)
@@ -30,6 +30,8 @@ func runInvoice(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return runInvoiceEmbed(ctx, args[1:], stdout, stderr)
 	case "show":
 		return runInvoiceShow(args[1:], stdout, stderr)
+	case "export":
+		return runInvoiceExport(args[1:], stdout, stderr)
 	case "help", "-h", "-help", "--help":
 		invoiceUsage(stdout)
 		return exitValid
@@ -49,6 +51,8 @@ usage:
   gopdfrab invoice extract [flags] <pdf>                 write out the embedded invoice XML
   gopdfrab invoice embed   [flags] <pdf> <xml> [output]  make a PDF/A-3b invoice from a PDF and CII XML (not UBL)
   gopdfrab invoice show    [flags] <pdf-or-xml>          write the invoice as a readable HTML page (--lang de|en)
+  gopdfrab invoice export  --format json|csv|datev [flags] <pdf-or-xml>...
+                                                         write the invoices' content as JSON, CSV or a DATEV Buchungsstapel
 
 exit codes: 0 valid, 1 invalid, 2 error
 `)

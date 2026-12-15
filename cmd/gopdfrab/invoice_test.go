@@ -371,3 +371,104 @@ func TestInvoiceUBL(t *testing.T) {
 		t.Errorf("verify non-invoice: exit %d", code)
 	}
 }
+
+func TestInvoiceExport(t *testing.T) {
+	ctx := context.Background()
+	pdfPath, xmlPath := writeInvoiceInputs(t)
+	ubl := "../../internal/einvoice/testdata/ubl-standard.xml"
+	var stdout, stderr bytes.Buffer
+	runCmd := func(args ...string) int {
+		stdout.Reset()
+		stderr.Reset()
+		return run(ctx, append([]string{"invoice", "export"}, args...), &stdout, &stderr)
+	}
+
+	// JSON: one invoice is the document, several are an array.
+	if code := runCmd("--format", "json", xmlPath); code != exitValid {
+		t.Fatalf("json: exit %d: %s", code, stderr.String())
+	}
+	var one map[string]any
+	if err := json.Unmarshal(stdout.Bytes(), &one); err != nil || one["number"] == nil {
+		t.Fatalf("json output %v:\n%s", err, stdout.String())
+	}
+	if code := runCmd("--format", "json", xmlPath, ubl); code != exitValid {
+		t.Fatalf("json array: exit %d: %s", code, stderr.String())
+	}
+	var many []map[string]any
+	if err := json.Unmarshal(stdout.Bytes(), &many); err != nil || len(many) != 2 {
+		t.Fatalf("json array %v:\n%s", err, stdout.String())
+	}
+
+	// CSV, from a PDF that carries the invoice and from UBL.
+	if code := run(ctx, []string{"invoice", "embed", pdfPath, xmlPath}, &stdout, &stderr); code != exitValid {
+		t.Fatalf("embed: exit %d: %s", code, stderr.String())
+	}
+	embedded := strings.TrimSuffix(pdfPath, ".pdf") + ".invoice.pdf"
+	if code := runCmd("--format", "csv", embedded, ubl); code != exitValid {
+		t.Fatalf("csv: exit %d: %s", code, stderr.String())
+	}
+	rows := strings.Split(strings.TrimSpace(stdout.String()), "\n")
+	if len(rows) != 3 || !strings.HasPrefix(rows[0], "number;issueDate;") || !strings.Contains(rows[2], "RAB-2026-0042;") {
+		t.Errorf("csv:\n%s", stdout.String())
+	}
+	if code := runCmd("--format", "csv", "--lines", "--decimal-point", "--separator", ",", ubl); code != exitValid {
+		t.Fatalf("csv lines: exit %d: %s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), ",lineId,lineName,") {
+		t.Errorf("csv lines:\n%s", stdout.String())
+	}
+
+	// A directory is walked for PDFs and invoice XML; -o writes a file.
+	dir := filepath.Dir(xmlPath)
+	out := filepath.Join(t.TempDir(), "out.csv")
+	if code := runCmd("--format", "csv", "-o", out, dir); code != exitValid {
+		t.Fatalf("csv dir: exit %d: %s", code, stderr.String())
+	}
+	if b, err := os.ReadFile(out); err != nil || strings.Count(string(b), "\n") != 3 { // header, the XML, the embedded PDF; the plain PDF is skipped
+		t.Errorf("csv -o: %v\n%s", err, b)
+	}
+
+	// DATEV is Windows-1252, the first line the EXTF header.
+	datev := []string{"--format", "datev", "--consultant", "1001", "--client", "20001", "--fiscal-year-start", "2026-01-01"}
+	if code := runCmd(append(datev, xmlPath)...); code != exitValid {
+		t.Fatalf("datev: exit %d: %s", code, stderr.String())
+	}
+	if !strings.HasPrefix(stdout.String(), `"EXTF";700;21;"Buchungsstapel";13;`) {
+		t.Errorf("datev:\n%.120s", stdout.String())
+	}
+}
+
+func TestInvoiceExportErrors(t *testing.T) {
+	pdfPath, xmlPath := writeInvoiceInputs(t)
+	rc := filepath.Join("..", "..", "internal", "einvoice", "testdata", "reverse-charge.xml")
+	ok := []string{"--format", "datev", "--consultant", "1", "--client", "2"}
+	for name, args := range map[string][]string{
+		"no input":           {"--format", "json"},
+		"no format":          {xmlPath},
+		"bad format":         {"--format", "xlsx", xmlPath},
+		"bad separator":      {"--format", "csv", "--separator", ";;", xmlPath},
+		"datev numbers":      {"--format", "datev", xmlPath},
+		"bad fiscal year":    {"--format", "datev", "--consultant", "1", "--client", "2", "--fiscal-year-start", "1.1.2026", xmlPath},
+		"bad bu key":         {"--format", "datev", "--consultant", "1", "--client", "2", "--bu-key", "19", xmlPath},
+		"missing file":       {"--format", "json", filepath.Join(t.TempDir(), "missing.xml")},
+		"plain pdf":          {"--format", "json", pdfPath},
+		"reverse charge key": append(append([]string{}, ok...), rc),
+		"empty directory":    {"--format", "json", t.TempDir()},
+		"unknown flag":       {"--nope"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := run(context.Background(), append([]string{"invoice", "export"}, args...), &stdout, &stderr); code != exitError {
+			t.Errorf("%s: exit %d, want %d\n%s", name, code, exitError, stderr.String())
+		}
+		if stdout.Len() != 0 {
+			t.Errorf("%s: wrote output despite the error:\n%.100s", name, stdout.String())
+		}
+	}
+
+	// The BU key given on the command line settles the reverse charge.
+	var stdout, stderr bytes.Buffer
+	args := append(append([]string{"invoice", "export"}, ok...), "--bu-key", "ae=94", "--bu-key", "19=9", rc)
+	if code := run(context.Background(), args, &stdout, &stderr); code != exitValid {
+		t.Errorf("bu-key: exit %d: %s", code, stderr.String())
+	}
+}

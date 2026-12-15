@@ -26,6 +26,7 @@ func main() {
 	js.Global().Set("gopdfrabConvertInvoice", js.FuncOf(jsConvertInvoice))
 	js.Global().Set("gopdfrabVerifyInvoiceXML", js.FuncOf(jsapi.VerifyInvoiceXML))
 	js.Global().Set("gopdfrabRenderInvoice", js.FuncOf(jsapi.RenderInvoice))
+	js.Global().Set("gopdfrabExportInvoice", js.FuncOf(jsapi.ExportInvoice))
 
 	// Signal readiness to the worker host.
 	jsapi.Ready("convert")

@@ -111,25 +111,7 @@ func RenderInvoice(_ js.Value, args []js.Value) any {
 			}
 			lang = args[1].String()
 		}
-		data := CopyBytes(args[0])
-		source := "xml"
-		if !looksLikeXML(data) {
-			source = "pdf"
-			doc, err := verify.OpenBytes(data)
-			if err != nil {
-				return nil, fmt.Errorf("render invoice: %w", err)
-			}
-			defer doc.Close()
-			inv, err := doc.Invoice()
-			if err != nil {
-				if errors.Is(err, verify.ErrNoInvoice) {
-					return nil, fmt.Errorf("render invoice: the PDF carries no ZUGFeRD or Factur-X invoice")
-				}
-				return nil, fmt.Errorf("render invoice: %w", err)
-			}
-			data = inv.XML
-		}
-		c, err := verify.ReadInvoiceXML(data)
+		c, source, err := invoiceContent(CopyBytes(args[0]))
 		if err != nil {
 			return nil, fmt.Errorf("render invoice: %w", err)
 		}
@@ -138,6 +120,79 @@ func RenderInvoice(_ js.Value, args []js.Value) any {
 			return nil, fmt.Errorf("render invoice: %w", err)
 		}
 		return map[string]any{"html": string(page), "source": source}, nil
+	})
+}
+
+// invoiceContent reads the invoice content of data, an invoice XML or a PDF,
+// told apart by what they start with, and says which it was: "xml" or "pdf".
+// For a PDF the embedded invoice is read, and a PDF without one is an error.
+func invoiceContent(data []byte) (*verify.InvoiceData, string, error) {
+	source := "xml"
+	if !looksLikeXML(data) {
+		source = "pdf"
+		doc, err := verify.OpenBytes(data)
+		if err != nil {
+			return nil, source, err
+		}
+		defer doc.Close()
+		inv, err := doc.Invoice()
+		if errors.Is(err, verify.ErrNoInvoice) {
+			return nil, source, fmt.Errorf("the PDF carries no ZUGFeRD or Factur-X invoice")
+		}
+		if err != nil {
+			return nil, source, err
+		}
+		data = inv.XML
+	}
+	c, err := verify.ReadInvoiceXML(data)
+	return c, source, err
+}
+
+// ExportInvoice implements:
+//
+//	gopdfrabExportInvoice(bytes: Uint8Array, format: string) → Promise<{
+//	  text: string,
+//	  format: "json" | "csv",
+//	  source: "xml" | "pdf"
+//	}>
+//
+// bytes is a PDF or an invoice XML, told apart by what they start with, as
+// for gopdfrabRenderInvoice. format is "json", the document
+// verify.InvoiceJSON writes, or "csv", one header row and one row for the
+// invoice as verify.WriteInvoiceCSV writes them with its default options:
+// semicolons and decimal commas, as German Excel opens them. There is no
+// "datev": the export needs the consultant and client numbers and the
+// tax advisor's accounts and BU keys, which a page cannot know, so DATEV is
+// left to the Go API and the command line. Any other format, and a PDF
+// without an invoice, rejects the promise.
+func ExportInvoice(_ js.Value, args []js.Value) any {
+	return NewPromise(func() (any, error) {
+		if len(args) < 2 {
+			return nil, fmt.Errorf("gopdfrabExportInvoice: expected 2 arguments")
+		}
+		if args[1].Type() != js.TypeString {
+			return nil, fmt.Errorf("gopdfrabExportInvoice: format must be a string, got %s", args[1].Type())
+		}
+		format := args[1].String()
+		if format != "json" && format != "csv" {
+			return nil, fmt.Errorf("gopdfrabExportInvoice: unknown format %q: use \"json\" or \"csv\"", format)
+		}
+		c, source, err := invoiceContent(CopyBytes(args[0]))
+		if err != nil {
+			return nil, fmt.Errorf("export invoice: %w", err)
+		}
+		var out []byte
+		if format == "json" {
+			out, err = verify.InvoiceJSON(c)
+		} else {
+			var b bytes.Buffer
+			err = verify.WriteInvoiceCSV(&b, []*verify.InvoiceData{c}, verify.InvoiceCSVOptions{})
+			out = b.Bytes()
+		}
+		if err != nil {
+			return nil, fmt.Errorf("export invoice: %w", err)
+		}
+		return map[string]any{"text": string(out), "format": format, "source": source}, nil
 	})
 }
 
