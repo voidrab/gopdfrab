@@ -1,0 +1,91 @@
+{
+  "number": "RAB-2026-0042",
+  "typeCode": "380",
+  "issueDate": "2026-12-10",
+  "dueDate": "2026-12-24",
+  "currency": "EUR",
+  "seller": {
+    "name": "Warren Supplies GmbH",
+    "vatId": "DE999999999",
+    "address": {
+      "line1": "Burrow Lane 1",
+      "postCode": "10115",
+      "city": "Berlin",
+      "country": "DE"
+    }
+  },
+  "buyer": {
+    "name": "Meadow Pets SARL",
+    "address": {
+      "line1": "Rue des Lapins 2",
+      "postCode": "67000",
+      "city": "Strasbourg",
+      "country": "FR"
+    }
+  },
+  "payment": {
+    "terms": "Payable within 14 days",
+    "accounts": [
+      {
+        "typeCode": "58",
+        "iban": "DE02120300000000202051"
+      }
+    ]
+  },
+  "lines": [
+    {
+      "id": "A1",
+      "name": "Rabbit food, 5 kg",
+      "quantity": "10",
+      "unitCode": "H87",
+      "netPrice": "12.50",
+      "vatCategory": "S",
+      "vatRate": "19.00",
+      "netAmount": "120.00"
+    },
+    {
+      "id": "A2",
+      "name": "Hay bale",
+      "quantity": "3",
+      "unitCode": "C62",
+      "netPrice": "20.00",
+      "vatCategory": "S",
+      "vatRate": "7.00",
+      "netAmount": "62.00"
+    },
+    {
+      "id": "A3",
+      "name": "Hutch cleaning",
+      "quantity": "1",
+      "unitCode": "HUR",
+      "netPrice": "50.00",
+      "vatCategory": "S",
+      "vatRate": "19",
+      "netAmount": "50.00"
+    }
+  ],
+  "vatBreakdown": [
+    {
+      "category": "S",
+      "rate": "19.00",
+      "basis": "160.00",
+      "tax": "30.40"
+    },
+    {
+      "category": "S",
+      "rate": "7.00",
+      "basis": "70.00",
+      "tax": "4.90"
+    }
+  ],
+  "totals": {
+    "lineTotal": "232.00",
+    "allowanceTotal": "10.00",
+    "chargeTotal": "8.00",
+    "netTotal": "230.00",
+    "vatTotal": "35.30",
+    "grossTotal": "265.30",
+    "prepaid": "15.30",
+    "amountDue": "250.00"
+  }
+}

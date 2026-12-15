@@ -1,0 +1,55 @@
+{
+  "number": "CLUB-17",
+  "typeCode": "380",
+  "issueDate": "2026-12-01",
+  "currency": "EUR",
+  "seller": {
+    "name": "Rabbit Breeders Club e.V.",
+    "address": {
+      "city": "Hamburg",
+      "country": "DE"
+    }
+  },
+  "buyer": {
+    "name": "Jane Doe",
+    "address": {
+      "city": "Hamburg",
+      "country": "DE"
+    }
+  },
+  "payment": {
+    "accounts": [
+      {
+        "typeCode": "59"
+      }
+    ]
+  },
+  "lines": [
+    {
+      "id": "1",
+      "name": "Annual club membership",
+      "quantity": "2",
+      "unitCode": "ANN",
+      "netPrice": "30.00",
+      "vatCategory": "O",
+      "netAmount": "60.00"
+    }
+  ],
+  "vatBreakdown": [
+    {
+      "category": "O",
+      "basis": "57.00",
+      "tax": "0.00",
+      "exemptReason": "Not subject to VAT"
+    }
+  ],
+  "totals": {
+    "lineTotal": "60.00",
+    "allowanceTotal": "5.00",
+    "chargeTotal": "2.00",
+    "netTotal": "57.00",
+    "vatTotal": "0.00",
+    "grossTotal": "57.00",
+    "amountDue": "57.00"
+  }
+}

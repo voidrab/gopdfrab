@@ -28,6 +28,7 @@ The entire project is a single Go module with no dependencies other than `klausp
 | `internal/zugferd`   | Knows ZUGFeRD and Factur-X: invoice XML, its XMP, the container rules.           |
 | `internal/einvoice`  | Reads an invoice's content and judges it against EN 16931 and XRechnung.         |
 | `internal/invoicehtml`| Renders an invoice's content as a readable HTML page, in German or English.     |
+| `internal/invoiceexport` | Writes an invoice's content as JSON, CSV or a DATEV Buchungsstapel.          |
 | `internal/fidelity`  | Compares input and output renders page by page, for the fidelity gate.           |
 | `internal/writer`    | Serializes the object graph back into PDF bytes.                                 |
 | `internal/arlington` | Contains the Arlington PDF Model tables used by the object-model checks.         |
@@ -42,6 +43,7 @@ The packages form layers, and imports only point downwards:
 convert                                    → zugferd, verify, fidelity, raster, writer, fontedit, content, fontprog, fontsubst, arlington, pdfa, pdf
 zugferd                                    → einvoice, verify, pdf
 invoicehtml                                → einvoice
+invoiceexport                              → einvoice
 verify                                     → fontprog, arlington, ber, pdfa, pdf
 fidelity                                   → raster, content, pdf
 raster                                     → content, fontprog, fontsubst, pdf
@@ -69,6 +71,10 @@ A standalone invoice XML needs no PDF: `invoicexml.go` reads one (`ReadXML`) and
 `profile.go` holds the standard's tables: flavours, profiles and guideline URNs. `xml.go` reads the root element, the guideline and the invoice number from the XML. `xmp.go` reads the four properties and patches them into a packet by splicing its bytes, as `identifyXMP` does for the PDF/A identification: stale invoice properties and their schema entries come out, and the new schema entry joins the packet's existing `pdfaExtension:schemas` bag. A second bag would be a duplicate property. `rules.go` judges what a document holds as `Issue`s, with stable codes and an error or warning severity. `pdf.go` finds and attaches invoices in the object graph, and `document.go` puts the parts together for the public `Document.Invoice`, `VerifyInvoice` and `ConvertInvoice`.
 
 The converter embeds an invoice once, right after the pre-emptive phase, when `regenerateXMP` has installed the packet the level accepts (`attachInvoice`, `fixups_invoice.go`). It keeps the packet patched in place if `verify.DocumentXMPConforms` still accepts it, and otherwise patches a freshly built one. The fix loop then verifies the result like the rest of the document. The file specification is given an object reference of its own, so that the name tree and the `AF` array share one indirect object rather than each holding a copy, which would leave the copy in the name tree unassociated.
+
+## internal/invoiceexport — invoice data for bookkeeping
+
+`internal/invoiceexport` turns an `einvoice.Content` into what bookkeeping takes, and imports nothing but `internal/einvoice`. `JSON` (`json.go`) writes one invoice in a fixed camelCase schema, its Go form being the `Invoice` type, with every amount as the string the XML had. `CSV` (`csv.go`) writes a row per invoice or per line, German Excel style by default. `DATEV` (`datev.go`) writes an EXTF Buchungsstapel of incoming invoices, one booking per VAT category and rate, in Windows-1252 (`cp1252.go`). Account numbers and BU keys are options with SKR03 defaults, and reverse charge or intra-community invoices are refused unless a BU key is given for them. The testdata holds the expected output; `go test ./internal/invoiceexport -update` rewrites it.
 
 ## internal/pdf — the parser and object model
 

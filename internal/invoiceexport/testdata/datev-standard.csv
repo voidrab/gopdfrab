@@ -1,0 +1,4 @@
+"EXTF";700;21;"Buchungsstapel";13;20261215093015123;;"RE";"gopdfrab";"";1234567;12345;20260101;4;20261210;20261210;"Eingangsrechnungen";"";1;0;0;"EUR";;"";;;"03";"";;;""
+"Umsatz (ohne Soll/Haben-Kz)";"Soll/Haben-Kennzeichen";"WKZ Umsatz";"Kurs";"Basis-Umsatz";"WKZ Basis-Umsatz";"Konto";"Gegenkonto (ohne BU-Schlüssel)";"BU-Schlüssel";"Belegdatum";"Belegfeld 1";"Belegfeld 2";"Skonto";"Buchungstext"
+190,40;"S";"EUR";;;;4900;70000;9;1012;"RAB-2026-0042";;;"Warren Supplies GmbH"
+74,90;"S";"EUR";;;;4900;70000;8;1012;"RAB-2026-0042";;;"Warren Supplies GmbH"
