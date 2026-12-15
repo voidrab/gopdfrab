@@ -201,3 +201,125 @@ func brokenInvoicePDF() []byte {
 	b.Obj(5, "<< /Type /Filespec /F (factur-x.xml) /UF (factur-x.xml) /EF << /F 4 0 R >> >>")
 	return b.FinishClassic("<< /Size 6 /Root 1 0 R >>")
 }
+
+func TestInvoiceVerifyXML(t *testing.T) {
+	ctx := context.Background()
+	_, xmlPath := writeInvoiceInputs(t)
+	data, _ := os.ReadFile(xmlPath)
+	// The file's extension does not decide: a .pdf name holding XML is XML.
+	disguised := filepath.Join(t.TempDir(), "invoice.pdf")
+	broken := filepath.Join(t.TempDir(), "broken.xml")
+	notInvoice := filepath.Join(t.TempDir(), "other.xml")
+	for p, b := range map[string][]byte{
+		disguised:  append([]byte("\xef\xbb\xbf\n"), data...),
+		broken:     []byte(strings.Replace(string(data), "<ram:DuePayableAmount>", "<ram:DuePayableAmount>1", 1)),
+		notInvoice: []byte("<html/>"),
+	} {
+		if err := os.WriteFile(p, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var stdout, stderr bytes.Buffer
+	for _, p := range []string{xmlPath, disguised} {
+		stdout.Reset()
+		if code := run(ctx, []string{"invoice", "verify", p}, &stdout, &stderr); code != exitValid {
+			t.Fatalf("verify %s: exit %d\n%s%s", p, code, stdout.String(), stderr.String())
+		}
+		for _, want := range []string{"PASS  " + p, `profile="EN 16931"`, "en16931: no rule broken"} {
+			if !strings.Contains(stdout.String(), want) {
+				t.Errorf("verify %s output lacks %q:\n%s", p, want, stdout.String())
+			}
+		}
+	}
+
+	stdout.Reset()
+	if code := run(ctx, []string{"invoice", "verify", broken}, &stdout, &stderr); code != exitInvalid {
+		t.Fatalf("broken invoice: exit %d\n%s", code, stdout.String())
+	}
+	if !strings.HasPrefix(stdout.String(), "FAIL  ") || !strings.Contains(stdout.String(), "BR-") {
+		t.Errorf("broken invoice output:\n%s", stdout.String())
+	}
+
+	stdout.Reset()
+	if code := run(ctx, []string{"invoice", "verify", notInvoice}, &stdout, &stderr); code != exitError {
+		t.Fatalf("a non-invoice: exit %d\n%s", code, stdout.String())
+	}
+	if !strings.HasPrefix(stdout.String(), "ERROR ") {
+		t.Errorf("a non-invoice output:\n%s", stdout.String())
+	}
+
+	stdout.Reset()
+	if code := run(ctx, []string{"invoice", "verify", "--json", xmlPath, broken}, &stdout, &stderr); code != exitInvalid {
+		t.Fatalf("json: exit %d", code)
+	}
+	var rows []invoiceJSON
+	if err := json.Unmarshal(stdout.Bytes(), &rows); err != nil {
+		t.Fatalf("%v\n%s", err, stdout.String())
+	}
+	if len(rows) != 2 || !rows[0].Valid || rows[0].PDFA != nil || rows[0].Invoice.ID == "" || !rows[0].RulesChecked ||
+		rows[1].Valid || len(rows[1].Rules) == 0 || rows[0].Issues == nil || rows[0].Rules == nil {
+		t.Errorf("rows = %+v", rows)
+	}
+}
+
+func TestInvoiceShow(t *testing.T) {
+	ctx := context.Background()
+	pdfPath, xmlPath := writeInvoiceInputs(t)
+	var stdout, stderr bytes.Buffer
+
+	if code := run(ctx, []string{"invoice", "show", xmlPath}, &stdout, &stderr); code != exitValid {
+		t.Fatalf("show xml: exit %d: %s", code, stderr.String())
+	}
+	if !strings.HasPrefix(stdout.String(), "<!DOCTYPE html>") || !strings.Contains(stdout.String(), `<html lang="de">`) {
+		t.Errorf("default language is not German:\n%.200s", stdout.String())
+	}
+
+	out := filepath.Join(t.TempDir(), "out.html")
+	stdout.Reset()
+	if code := run(ctx, []string{"invoice", "show", "--lang", "en", "-o", out, xmlPath}, &stdout, &stderr); code != exitValid {
+		t.Fatalf("show -o: exit %d: %s", code, stderr.String())
+	}
+	if b, err := os.ReadFile(out); err != nil || !strings.Contains(string(b), `<html lang="en">`) {
+		t.Errorf("output file: %v\n%.200s", err, b)
+	}
+
+	// A PDF shows the invoice it carries.
+	if code := run(ctx, []string{"invoice", "embed", pdfPath, xmlPath}, &stdout, &stderr); code != exitValid {
+		t.Fatalf("embed: exit %d\n%s", code, stderr.String())
+	}
+	embedded := strings.TrimSuffix(pdfPath, ".pdf") + ".invoice.pdf"
+	stdout.Reset()
+	if code := run(ctx, []string{"invoice", "show", "--lang", "en", embedded}, &stdout, &stderr); code != exitValid {
+		t.Fatalf("show pdf: exit %d: %s", code, stderr.String())
+	}
+	want, _ := showEnglish(t, xmlPath)
+	if stdout.String() != want {
+		t.Error("the PDF's view differs from the XML's")
+	}
+
+	// A plain PDF has none; a bad language and a missing file are errors.
+	stdout.Reset()
+	stderr.Reset()
+	if code := run(ctx, []string{"invoice", "show", pdfPath}, &stdout, &stderr); code != exitInvalid {
+		t.Errorf("show plain pdf: exit %d", code)
+	}
+	for _, args := range [][]string{
+		{"invoice", "show"},
+		{"invoice", "show", "--lang", "fr", xmlPath},
+		{"invoice", "show", filepath.Join(t.TempDir(), "missing.xml")},
+		{"invoice", "show", xmlPath, xmlPath},
+	} {
+		if code := run(ctx, args, &stdout, &stderr); code != exitError {
+			t.Errorf("%v: exit %d, want %d", args, code, exitError)
+		}
+	}
+}
+
+// showEnglish returns the English view of the XML at path.
+func showEnglish(t *testing.T, path string) (string, int) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := run(context.Background(), []string{"invoice", "show", "--lang", "en", path}, &stdout, &stderr)
+	return stdout.String(), code
+}

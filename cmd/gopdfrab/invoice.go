@@ -15,7 +15,7 @@ import (
 )
 
 // runInvoice dispatches the invoice subcommands, for ZUGFeRD and Factur-X
-// electronic invoices: verify, extract and embed.
+// electronic invoices: verify, extract, embed and show.
 func runInvoice(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		invoiceUsage(stderr)
@@ -28,6 +28,8 @@ func runInvoice(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return runInvoiceExtract(args[1:], stdout, stderr)
 	case "embed":
 		return runInvoiceEmbed(ctx, args[1:], stdout, stderr)
+	case "show":
+		return runInvoiceShow(args[1:], stdout, stderr)
 	case "help", "-h", "-help", "--help":
 		invoiceUsage(stdout)
 		return exitValid
@@ -42,9 +44,10 @@ func invoiceUsage(w io.Writer) {
 	fmt.Fprint(w, `gopdfrab invoice -- ZUGFeRD and Factur-X electronic invoices
 
 usage:
-  gopdfrab invoice verify  [flags] <pdf>...              judge PDFs as electronic invoices
+  gopdfrab invoice verify  [flags] <pdf-or-xml>...       judge PDFs or plain CII XML files as electronic invoices
   gopdfrab invoice extract [flags] <pdf>                 write out the embedded invoice XML
   gopdfrab invoice embed   [flags] <pdf> <xml> [output]  make a PDF/A-3b invoice from a PDF and CII XML
+  gopdfrab invoice show    [flags] <pdf-or-xml>          write the invoice as a readable HTML page (--lang de|en)
 
 exit codes: 0 valid, 1 invalid, 2 error
 `)
@@ -83,7 +86,7 @@ func runInvoiceVerify(ctx context.Context, args []string, stdout, stderr io.Writ
 	jsonOut := fs.Bool("json", false, "emit machine-readable JSON")
 	detail := fs.Bool("detail", false, "list every page and object a PDF/A issue was found on")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: gopdfrab invoice verify [flags] <pdf>...")
+		fmt.Fprintln(stderr, "usage: gopdfrab invoice verify [flags] <pdf-or-xml>...")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -103,6 +106,17 @@ func runInvoiceVerify(ctx context.Context, args []string, stdout, stderr io.Writ
 	code := exitValid
 	var rows []invoiceJSON
 	for _, path := range paths {
+		if x, _ := fileIsXML(path); x {
+			row, c := verifyInvoiceXMLFile(ctx, path)
+			if c == exitError || (c == exitInvalid && code == exitValid) {
+				code = c
+			}
+			rows = append(rows, row)
+			if !*jsonOut {
+				printInvoiceXMLText(stdout, row)
+			}
+			continue
+		}
 		res, err := gopdfrab.VerifyInvoiceContext(ctx, path, opts)
 		row := invoiceJSON{Path: path, Issues: res.Issues, Rules: res.Rules, RulesChecked: res.RulesChecked}
 		switch {

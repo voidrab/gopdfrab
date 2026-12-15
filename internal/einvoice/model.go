@@ -78,6 +78,18 @@ type Date struct {
 	Set    bool // read as a date
 }
 
+// String returns the date as YYYY-MM-DD, as YYYY-MM for format 610, and
+// Text as written when the date was not read.
+func (d Date) String() string {
+	if !d.Set {
+		return d.Text
+	}
+	if d.Format == "610" {
+		return d.Time.Format("2006-01")
+	}
+	return d.Time.Format("2006-01-02")
+}
+
 func parseDate(text, format string) Date {
 	d := Date{Text: text, Format: format}
 	if text == "" {
@@ -187,6 +199,7 @@ type PaymentMeans struct {
 	TypeCode  string // BT-81 (UNTDID 4461: 58 SEPA credit transfer, 59 SEPA direct debit, ...)
 	IBAN      string // BT-84 payment account identifier, when an IBAN
 	Account   string // BT-84 when a proprietary ID
+	AccName   string // BT-85 payment account name
 	BIC       string // BT-86
 	Mandate   string // BT-89 direct debit mandate reference
 	DebitIBAN string // BT-91 debited account
@@ -334,6 +347,7 @@ func Read(data []byte) (*Content, error) {
 			TypeCode:       pm.str("TypeCode"),
 			IBAN:           pm.str("PayeePartyCreditorFinancialAccount", "IBANID"),
 			Account:        pm.str("PayeePartyCreditorFinancialAccount", "ProprietaryID"),
+			AccName:        pm.str("PayeePartyCreditorFinancialAccount", "AccountName"),
 			BIC:            pm.str("PayeeSpecifiedCreditorFinancialInstitution", "BICID"),
 			DebitIBAN:      pm.str("PayerPartyDebtorFinancialAccount", "IBANID"),
 			CardID:         pm.str("ApplicableTradeSettlementFinancialCard", "ID"),
