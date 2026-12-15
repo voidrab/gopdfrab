@@ -159,6 +159,10 @@ func TestVerifyInvoiceWithoutInvoice(t *testing.T) {
 
 func TestConvertInvoiceRefuses(t *testing.T) {
 	xml := readInvoiceXML(t)
+	ubl, err := os.ReadFile("internal/einvoice/testdata/ubl-xrechnung.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, inv := range map[string]Invoice{
 		"not xml":            {XML: []byte("not xml")},
 		"not an invoice":     {XML: []byte("<a/>")},
@@ -167,6 +171,7 @@ func TestConvertInvoiceRefuses(t *testing.T) {
 		"bad file name":      {XML: xml, FileName: "invoice.xml"},
 		"xrechnung name":     {XML: xml, FileName: "xrechnung.xml"},
 		"zugferd 1 flavored": {XML: xml, Flavor: InvoiceZUGFeRD1},
+		"ubl":                {XML: ubl},
 	} {
 		if _, err := ConvertInvoiceBytesContext(context.Background(), invoicePDF(), inv, Options{}); !errors.Is(err, ErrInvalidInvoice) {
 			t.Errorf("%s: error = %v, want ErrInvalidInvoice", name, err)

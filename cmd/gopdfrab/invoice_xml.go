@@ -3,12 +3,15 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/xml"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/voidrab/gopdfrab"
 )
@@ -41,6 +44,86 @@ func fileIsXML(path string) (bool, error) {
 	return isXML(head[:n]), nil
 }
 
+// invoiceRoots are the namespaces and local names of the roots an invoice XML
+// has: CII, ZUGFeRD 1.0 and UBL 2.1's Invoice and CreditNote.
+var invoiceRoots = map[string]string{
+	"urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100": "CrossIndustryInvoice",
+	"urn:ferd:CrossIndustryDocument:invoice:1p0":                   "CrossIndustryDocument",
+	"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2":       "Invoice",
+	"urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2":    "CreditNote",
+}
+
+// fileIsInvoiceXML reports whether the file at path is XML whose root element
+// is an invoice's, by namespace and name: the test that picks the XML files
+// out of a directory, where most XML is no invoice.
+func fileIsInvoiceXML(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	dec := xml.NewDecoder(io.LimitReader(f, 1<<20))
+	dec.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		if se, ok := tok.(xml.StartElement); ok {
+			return invoiceRoots[se.Name.Space] == se.Name.Local
+		}
+	}
+}
+
+// collectInvoiceFiles expands each argument into the files to read an invoice
+// from. A file is kept as given, whatever it is. A directory is walked
+// recursively for .pdf files and for .xml files whose root element is an
+// invoice's, so that the XML that is no invoice, a sitemap or a pom, is not
+// reported as an error.
+func collectInvoiceFiles(args []string) ([]string, error) {
+	var paths []string
+	for _, root := range args {
+		info, err := os.Stat(root)
+		if err != nil {
+			return nil, err
+		}
+		if !info.IsDir() {
+			paths = append(paths, root)
+			continue
+		}
+		err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() {
+				return nil
+			}
+			switch strings.ToLower(filepath.Ext(path)) {
+			case ".pdf":
+				paths = append(paths, path)
+			case ".xml":
+				if fileIsInvoiceXML(path) {
+					paths = append(paths, path)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return paths, nil
+}
+
+// xmlFlavor names what the XML is for a report: the flavor of a CII or
+// ZUGFeRD 1.0 invoice, "UBL 2.1" for a UBL one, which no flavor covers.
+func xmlFlavor(res gopdfrab.InvoiceXMLResult) string {
+	if res.Data != nil && res.Data.Syntax == gopdfrab.InvoiceSyntaxUBL {
+		return "UBL 2.1"
+	}
+	return res.Flavor.String()
+}
+
 // verifyInvoiceXMLFile judges the invoice XML at path and returns its row
 // and the exit code it adds: the PDF rows' shape, without the PDF/A parts.
 func verifyInvoiceXMLFile(ctx context.Context, path string) (invoiceJSON, int) {
@@ -59,7 +142,7 @@ func verifyInvoiceXMLFile(ctx context.Context, path string) (invoiceJSON, int) {
 		row.Rules = res.Rules
 	}
 	row.Invoice = &invoiceInfoJSON{
-		FileName: filepath.Base(path), Flavor: res.Flavor.String(), Profile: string(res.Profile),
+		FileName: filepath.Base(path), Flavor: xmlFlavor(res), Profile: string(res.Profile),
 		Guideline: res.Guideline, ID: res.Data.ID, TypeCode: res.Data.TypeCode,
 	}
 	if !res.Valid {

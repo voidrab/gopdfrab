@@ -323,3 +323,51 @@ func showEnglish(t *testing.T, path string) (string, int) {
 	code := run(context.Background(), []string{"invoice", "show", "--lang", "en", path}, &stdout, &stderr)
 	return stdout.String(), code
 }
+
+// TestInvoiceUBL pins that UBL XML verifies and shows like CII XML, and that a
+// directory walk takes the invoice XML in it and leaves other XML alone.
+func TestInvoiceUBL(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	for _, name := range []string{"ubl-standard.xml", "ubl-xrechnung.xml"} {
+		data, err := os.ReadFile("../../internal/einvoice/testdata/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "pom.xml"), []byte("<project/>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	if code := run(ctx, []string{"invoice", "verify", dir}, &stdout, &stderr); code != exitValid {
+		t.Fatalf("verify dir: exit %d\n%s%s", code, stdout.String(), stderr.String())
+	}
+	out := stdout.String()
+	for _, want := range []string{"PASS  " + filepath.Join(dir, "ubl-standard.xml"), `flavor="UBL 2.1" profile="EN 16931"`,
+		`profile="XRECHNUNG"`, "en16931: no rule broken"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("verify output lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "pom.xml") {
+		t.Errorf("a directory walk took XML that is no invoice:\n%s", out)
+	}
+
+	stdout.Reset()
+	if code := run(ctx, []string{"invoice", "show", "--lang", "en", filepath.Join(dir, "ubl-standard.xml")}, &stdout, &stderr); code != exitValid {
+		t.Fatalf("show: exit %d: %s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "Commercial invoice RAB-2026-0042") {
+		t.Errorf("show output:\n%.300s", stdout.String())
+	}
+
+	// A file named on the command line is judged whatever it is.
+	stdout.Reset()
+	if code := run(ctx, []string{"invoice", "verify", filepath.Join(dir, "pom.xml")}, &stdout, &stderr); code != exitError {
+		t.Errorf("verify non-invoice: exit %d", code)
+	}
+}

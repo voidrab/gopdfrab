@@ -13,8 +13,12 @@ import (
 // XRechnung usually is. ReadInvoiceXML reads such a file's business content
 // and VerifyInvoiceXML judges it against the same EN 16931 business rules,
 // and for an XRechnung the same KoSIT rules, that VerifyInvoice applies to
-// the XML embedded in a PDF. Both take Cross Industry Invoice XML: ZUGFeRD 2,
-// Factur-X and XRechnung CII.
+// the XML embedded in a PDF. Both take Cross Industry Invoice XML (ZUGFeRD 2,
+// Factur-X and XRechnung CII) and UBL 2.1 Invoice and CreditNote XML
+// (XRechnung UBL and Peppol BIS Billing 3.0). A UBL invoice is judged when its
+// specification identifier is EN 16931's, Peppol BIS Billing 3.0's or
+// XRechnung's, which is the same as XRechnung CII's. ZUGFeRD and Factur-X
+// require CII, so a UBL invoice cannot be embedded in a PDF.
 
 type (
 	// InvoiceData is the business content of an invoice, by EN 16931
@@ -26,7 +30,8 @@ type (
 	//
 	// Fields:
 	//
-	//	Syntax                    InvoiceSyntaxCII or InvoiceSyntaxZUGFeRD1
+	//	Syntax                    InvoiceSyntaxCII, InvoiceSyntaxUBL or
+	//	                          InvoiceSyntaxZUGFeRD1
 	//	Guideline                 BT-24 specification identifier
 	//	ID, TypeCode              BT-1 invoice number, BT-3 type (UNTDID 1001)
 	//	IssueDate                 BT-2
@@ -156,33 +161,40 @@ type (
 	//	Data         the invoice's business content
 	//	Flavor       the generation of the standard
 	//	Profile      the conformance level the guideline names, empty when
-	//	             it names none
+	//	             it names none; for UBL EN 16931 for the plain and
+	//	             Peppol BIS Billing 3.0 guidelines, XRECHNUNG for
+	//	             XRechnung's, and Flavor is the zero value
 	//	Guideline    the XML's guideline URN
 	//	Rules        the EN 16931 business rules and code lists broken,
 	//	             with XRechnung's own rules for an XRechnung, errors
 	//	             first, each Code a rule identifier such as "BR-CO-15"
 	//	RulesChecked whether EN 16931 applied: BASIC, EN 16931, EXTENDED
-	//	             and XRECHNUNG profiles of ZUGFeRD 2 and Factur-X
+	//	             and XRECHNUNG profiles of ZUGFeRD 2 and Factur-X, and
+	//	             UBL invoices of an EN 16931, Peppol or XRechnung
+	//	             guideline
 	InvoiceXMLResult = zugferd.XMLResult
 )
 
-// Invoice syntaxes. InvoiceSyntaxZUGFeRD1 is ZUGFeRD 1.0's, which is read
-// but not judged: EN 16931 predates it.
+// Invoice syntaxes. InvoiceSyntaxUBL is OASIS UBL 2.1's, an Invoice or a
+// CreditNote. InvoiceSyntaxZUGFeRD1 is ZUGFeRD 1.0's, which is read but not
+// judged: EN 16931 predates it.
 const (
 	InvoiceSyntaxCII      = einvoice.CII
+	InvoiceSyntaxUBL      = einvoice.UBL
 	InvoiceSyntaxZUGFeRD1 = einvoice.ZUGFeRD1
 )
 
 // ReadInvoiceXML reads the business content of a standalone Cross Industry
-// Invoice XML, without judging it: use VerifyInvoiceXML for that. It
-// returns an error matching ErrInvalidInvoice when data is not well-formed
+// Invoice or UBL 2.1 Invoice or CreditNote XML, without judging it: use
+// VerifyInvoiceXML for that. It returns an error matching ErrInvalidInvoice when data is not well-formed
 // XML or is not an invoice.
 func ReadInvoiceXML(data []byte) (*InvoiceData, error) { return zugferd.ReadXML(data) }
 
-// VerifyInvoiceXML judges a standalone Cross Industry Invoice XML, ZUGFeRD 2,
-// Factur-X or XRechnung, against the EN 16931 business rules and code lists
-// and, for an XRechnung, the KoSIT rules: the rules VerifyInvoice runs on an
-// embedded invoice. Rules that do not apply to the invoice's profile are not
+// VerifyInvoiceXML judges a standalone invoice XML, a Cross Industry Invoice
+// (ZUGFeRD 2, Factur-X, XRechnung) or a UBL 2.1 Invoice or CreditNote
+// (XRechnung, Peppol BIS Billing 3.0), against the EN 16931 business rules
+// and code lists and, for an XRechnung, the KoSIT rules: the rules
+// VerifyInvoice runs on an embedded invoice. Rules that do not apply to the invoice's profile are not
 // judged, as InvoiceXMLResult.RulesChecked reports. It returns an error
 // matching ErrInvalidInvoice when data is not well-formed XML or is not an
 // invoice.

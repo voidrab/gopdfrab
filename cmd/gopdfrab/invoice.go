@@ -44,9 +44,10 @@ func invoiceUsage(w io.Writer) {
 	fmt.Fprint(w, `gopdfrab invoice -- ZUGFeRD and Factur-X electronic invoices
 
 usage:
-  gopdfrab invoice verify  [flags] <pdf-or-xml>...       judge PDFs or plain CII XML files as electronic invoices
+  gopdfrab invoice verify  [flags] <pdf-or-xml>...       judge PDFs or plain CII and UBL XML files as electronic invoices
+                                                         (a directory is walked for .pdf files and invoice .xml files)
   gopdfrab invoice extract [flags] <pdf>                 write out the embedded invoice XML
-  gopdfrab invoice embed   [flags] <pdf> <xml> [output]  make a PDF/A-3b invoice from a PDF and CII XML
+  gopdfrab invoice embed   [flags] <pdf> <xml> [output]  make a PDF/A-3b invoice from a PDF and CII XML (not UBL)
   gopdfrab invoice show    [flags] <pdf-or-xml>          write the invoice as a readable HTML page (--lang de|en)
 
 exit codes: 0 valid, 1 invalid, 2 error
@@ -96,7 +97,7 @@ func runInvoiceVerify(ctx context.Context, args []string, stdout, stderr io.Writ
 		fs.Usage()
 		return exitError
 	}
-	paths, err := collectPDFs(fs.Args())
+	paths, err := collectInvoiceFiles(fs.Args())
 	if err != nil {
 		fmt.Fprintf(stderr, "gopdfrab: %v\n", err)
 		return exitError

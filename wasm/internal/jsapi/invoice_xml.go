@@ -15,9 +15,10 @@ import (
 //
 //	gopdfrabVerifyInvoiceXML(bytes: Uint8Array) → Promise<InvoiceXMLVerdict>
 //
-// It judges a standalone Cross Industry Invoice XML, ZUGFeRD 2, Factur-X or
-// XRechnung, against the EN 16931 business rules and, for an XRechnung, the
-// KoSIT rules, as verify.VerifyInvoiceXML does. XML that is not an invoice
+// It judges a standalone invoice XML, a Cross Industry Invoice (ZUGFeRD 2,
+// Factur-X, XRechnung) or a UBL 2.1 Invoice or CreditNote (XRechnung UBL,
+// Peppol BIS Billing 3.0), against the EN 16931 business rules and, for an
+// XRechnung, the KoSIT rules, as verify.VerifyInvoiceXML does. XML that is not an invoice
 // rejects the promise. See InvoiceXMLVerdict for the shape.
 func VerifyInvoiceXML(_ js.Value, args []js.Value) any {
 	return NewPromise(func() (any, error) {
@@ -36,7 +37,7 @@ func VerifyInvoiceXML(_ js.Value, args []js.Value) any {
 //
 //	{
 //	  valid: boolean,            // no rule is an error
-//	  flavor: string,            // such as "Factur-X / ZUGFeRD 2.1+"
+//	  flavor: string,            // such as "Factur-X / ZUGFeRD 2.1+", or "UBL 2.1"
 //	  profile: string,           // the profile the guideline names, or ""
 //	  guideline: string,         // the XML's guideline URN
 //	  rules: InvoiceIssue[],     // the EN 16931 business rules broken, errors first
@@ -60,7 +61,7 @@ func InvoiceXMLVerdict(res verify.InvoiceXMLResult) map[string]any {
 	d := res.Data
 	return map[string]any{
 		"valid":        res.Valid,
-		"flavor":       res.Flavor.String(),
+		"flavor":       xmlFlavor(res),
 		"profile":      string(res.Profile),
 		"guideline":    res.Guideline,
 		"rules":        rules,
@@ -76,6 +77,15 @@ func InvoiceXMLVerdict(res verify.InvoiceXMLResult) map[string]any {
 			"duePayable": d.Totals.DuePayable.Text,
 		},
 	}
+}
+
+// xmlFlavor names what the XML is: the flavor of a CII or ZUGFeRD 1.0
+// invoice, "UBL 2.1" for a UBL one, which no flavor covers.
+func xmlFlavor(res verify.InvoiceXMLResult) string {
+	if res.Data != nil && res.Data.Syntax == verify.InvoiceSyntaxUBL {
+		return "UBL 2.1"
+	}
+	return res.Flavor.String()
 }
 
 // RenderInvoice implements:
