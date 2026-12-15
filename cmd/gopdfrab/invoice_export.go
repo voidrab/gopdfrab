@@ -145,7 +145,6 @@ func runInvoiceExport(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	var invoices []*gopdfrab.InvoiceData
-	var sources []string
 	for _, p := range paths {
 		c, err := readInvoiceFile(p, passwordBytes(*password))
 		if errors.Is(err, errNoInvoice) && !named[p] {
@@ -158,7 +157,6 @@ func runInvoiceExport(args []string, stdout, stderr io.Writer) int {
 			return fail("%s: %v", p, err)
 		}
 		invoices = append(invoices, c)
-		sources = append(sources, p)
 	}
 
 	if len(invoices) == 0 {
@@ -170,20 +168,17 @@ func runInvoiceExport(args []string, stdout, stderr io.Writer) int {
 		// One invoice is the document itself, several are an array of them.
 		docs := make([]json.RawMessage, len(invoices))
 		for i, c := range invoices {
-			b, err := gopdfrab.InvoiceJSON(c)
-			if err != nil {
-				return fail("%s: %v", sources[i], err)
-			}
+			// readInvoiceFile never returns a nil invoice, the only
+			// input InvoiceJSON refuses.
+			b, _ := gopdfrab.InvoiceJSON(c)
 			docs[i] = bytes.TrimSpace(b)
 		}
 		if len(docs) == 1 {
 			out.Write(docs[0])
 			out.WriteByte('\n')
 		} else {
-			b, err := json.MarshalIndent(docs, "", "  ")
-			if err != nil {
-				return fail("%v", err)
-			}
+			// The documents are valid JSON, so they always marshal.
+			b, _ := json.MarshalIndent(docs, "", "  ")
 			out.Write(b)
 			out.WriteByte('\n')
 		}

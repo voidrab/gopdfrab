@@ -1,6 +1,7 @@
 package verify
 
 import (
+	"context"
 	"errors"
 	"os"
 	"strings"
@@ -22,5 +23,10 @@ func TestInvoiceXML(t *testing.T) {
 	}
 	if _, err := ReadInvoiceXML([]byte("<a/>")); !errors.Is(err, ErrInvalidInvoice) {
 		t.Errorf("ReadInvoiceXML of a non-invoice: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := VerifyInvoiceXMLContext(ctx, data); !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled context: %v", err)
 	}
 }

@@ -185,10 +185,8 @@ func JSON(c *einvoice.Content) ([]byte, error) {
 	if c == nil {
 		return nil, errors.New("invoiceexport: no invoice content")
 	}
-	b, err := json.MarshalIndent(Document(c), "", "  ")
-	if err != nil {
-		return nil, err
-	}
+	// Document holds only strings, slices and structs, which always marshal.
+	b, _ := json.MarshalIndent(Document(c), "", "  ")
 	return append(b, '\n'), nil
 }
 

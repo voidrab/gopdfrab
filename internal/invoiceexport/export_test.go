@@ -89,6 +89,21 @@ func TestCSV(t *testing.T) {
 	if err := CSV(all, failWriter{}, CSVOptions{}); err == nil {
 		t.Error("CSV to a failing writer succeeded")
 	}
+	// csv.Writer buffers, so a write error shows only once the buffer is
+	// full: repeat the invoices until it is, per invoice and per line.
+	var many []*einvoice.Content
+	for range 40 {
+		many = append(many, all...)
+	}
+	for _, o := range []CSVOptions{{}, {Lines: true}} {
+		if err := CSV(many, failWriter{}, o); err == nil {
+			t.Errorf("CSV %+v of many invoices to a failing writer succeeded", o)
+		}
+	}
+	// A quote is no separator: the writer refuses the header.
+	if err := CSV(all, &bytes.Buffer{}, CSVOptions{Separator: '"'}); err == nil {
+		t.Error("CSV with a quote as separator succeeded")
+	}
 	if err := CSV(all, &limitWriter{n: 1 << 20}, CSVOptions{}); err != nil {
 		t.Errorf("CSV to a roomy writer: %v", err)
 	}
@@ -150,6 +165,36 @@ func TestDATEV(t *testing.T) {
 				golden(t, tt.golden, b.Bytes())
 			}
 		})
+	}
+}
+
+// TestDATEVExpenseAccountOfCategory books a reverse-charge breakdown to the
+// account configured for its VAT category.
+func TestDATEVExpenseAccountOfCategory(t *testing.T) {
+	o := DATEVOptions{Created: created, CategoryBUKeys: map[string]int{"AE": 94}, ExpenseAccounts: map[string]int{"AE": 3100}}
+	var b bytes.Buffer
+	if err := DATEV([]*einvoice.Content{load(t, "reverse-charge")}, &b, o); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), ";3100;") {
+		t.Errorf("account 3100 not booked:\n%s", b.String())
+	}
+}
+
+// TestISODate covers the year-month format 610 beside the full date.
+func TestISODate(t *testing.T) {
+	d := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
+	for _, tt := range []struct {
+		d    einvoice.Date
+		want string
+	}{
+		{einvoice.Date{}, ""},
+		{einvoice.Date{Set: true, Format: "102", Time: d}, "2026-12-15"},
+		{einvoice.Date{Set: true, Format: "610", Time: d}, "2026-12"},
+	} {
+		if got := isoDate(tt.d); got != tt.want {
+			t.Errorf("isoDate(%+v) = %q, want %q", tt.d, got, tt.want)
+		}
 	}
 }
 

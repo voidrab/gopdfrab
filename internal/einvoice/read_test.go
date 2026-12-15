@@ -5,6 +5,7 @@ import (
 	"math/big"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestReadRejectsWhatIsNotAnInvoice(t *testing.T) {
@@ -65,6 +66,22 @@ func TestReadPrecedingInvoices(t *testing.T) {
 	}
 	if strings.Join(c.PrecedingRefs, ",") != "RAB-2026-0001," {
 		t.Errorf("preceding invoices %q", c.PrecedingRefs)
+	}
+}
+
+func TestDateString(t *testing.T) {
+	d := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
+	for _, tt := range []struct {
+		d    Date
+		want string
+	}{
+		{Date{Text: "garbled"}, "garbled"},
+		{Date{Set: true, Format: "102", Time: d}, "2026-12-15"},
+		{Date{Set: true, Format: "610", Time: d}, "2026-12"},
+	} {
+		if got := tt.d.String(); got != tt.want {
+			t.Errorf("%+v.String() = %q, want %q", tt.d, got, tt.want)
+		}
 	}
 }
 

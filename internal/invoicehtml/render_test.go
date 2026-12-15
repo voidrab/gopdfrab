@@ -120,6 +120,77 @@ func TestRenderErrors(t *testing.T) {
 	}
 }
 
+// TestRenderOptionalParts renders an invoice stripped of, or given, the
+// parts that the sample invoices do not have, each against a mark that the
+// page shows or lacks.
+func TestRenderOptionalParts(t *testing.T) {
+	tests := []struct {
+		name, lang string
+		edit       func(c *einvoice.Content)
+		want       []string
+		not        []string
+	}{
+		{"preceding references", "en", func(c *einvoice.Content) { c.PrecedingRefs = []string{"PRE-1", "PRE-2"} }, []string{"PRE-1", "PRE-2"}, nil},
+		{"no type code", "en", func(c *einvoice.Content) { c.TypeCode = "" }, []string{"Invoice"}, nil},
+		{"unknown type code", "en", func(c *einvoice.Content) { c.TypeCode = "999" }, []string{"999"}, nil},
+		{"trading name", "en", func(c *einvoice.Content) { c.Seller.TradingName = "Rab Trading" }, []string{"Rab Trading"}, nil},
+		{"trading name as the name", "en", func(c *einvoice.Content) {
+			c.Seller.TradingName = c.Seller.Name
+		}, nil, nil},
+		{"contact by department", "en", func(c *einvoice.Content) {
+			c.Seller.Contact.Name, c.Seller.Contact.Department = "", "Accounts"
+		}, []string{"Accounts"}, nil},
+		{"no lines", "en", func(c *einvoice.Content) { c.Lines = nil }, nil, nil},
+		{"no VAT breakdown", "en", func(c *einvoice.Content) { c.VAT = nil }, nil, nil},
+		{"price base quantity", "en", func(c *einvoice.Content) {
+			c.Lines[0].BaseQty, c.Lines[0].BaseUnit = parse(t, "100"), "C62"
+		}, []string{" / 100 "}, nil},
+		{"price base quantity of one", "en", func(c *einvoice.Content) {
+			c.Lines[0].BaseQty = parse(t, "1.00")
+		}, nil, []string{" / 1 "}},
+		{"no quantity or unit", "en", func(c *einvoice.Content) {
+			c.Lines[0].Quantity, c.Lines[0].Unit = einvoice.Amount{}, ""
+		}, nil, nil},
+		{"no payment section", "en", func(c *einvoice.Content) {
+			c.Payments, c.Terms, c.PaymentTerms, c.CreditorRef = nil, nil, "", ""
+		}, nil, []string{"SEPA credit transfer"}},
+		{"quantity without a unit", "en", func(c *einvoice.Content) { c.Lines[0].Unit = "" }, nil, nil},
+		{"unreadable price", "en", func(c *einvoice.Content) { c.Lines[0].NetPrice = einvoice.Amount{Text: "n/a"} }, []string{"n/a"}, nil},
+		{"no currency", "en", func(c *einvoice.Content) { c.Currency = "" }, nil, []string{"€"}},
+		{"dollars", "en", func(c *einvoice.Content) { c.Currency = "USD" }, []string{"$"}, nil},
+		{"pounds", "en", func(c *einvoice.Content) { c.Currency = "GBP" }, []string{"£"}, nil},
+		{"yen", "de", func(c *einvoice.Content) { c.Currency = "JPY" }, []string{"&nbsp;¥"}, nil},
+		{"franc", "en", func(c *einvoice.Content) { c.Currency = "CHF" }, []string{"CHF&nbsp;"}, nil},
+		{"VAT total in the accounting currency", "en", func(c *einvoice.Content) {
+			c.TaxCurrency, c.Totals.TaxTotalAcct = "SEK", parse(t, "12.50")
+		}, []string{"12.50 SEK"}, nil},
+		{"creditor reference", "en", func(c *einvoice.Content) { c.CreditorRef = "DE98ZZZ09999999999" }, []string{"DE98ZZZ09999999999"}, nil},
+		{"payment terms as text", "en", func(c *einvoice.Content) {
+			c.Terms, c.PaymentTerms = nil, "Net 30 days"
+		}, []string{"Net 30 days"}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := readInvoice(t, "standard")
+			tt.edit(c)
+			got, err := Render(c, tt.lang)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, w := range tt.want {
+				if !strings.Contains(string(got), w) {
+					t.Errorf("output lacks %q", w)
+				}
+			}
+			for _, w := range tt.not {
+				if strings.Contains(string(got), w) {
+					t.Errorf("output has %q", w)
+				}
+			}
+		})
+	}
+}
+
 func TestNumber(t *testing.T) {
 	tests := []struct {
 		in, lang string
@@ -137,6 +208,7 @@ func TestNumber(t *testing.T) {
 		{"12.3456", "de", 2, "12,3456"},
 		{"999", "en", 2, "999.00"},
 		{"1000", "en", 0, "1,000"},
+		{"0.1234567891234", "en", 2, "0.12345679"},
 	}
 	for _, tt := range tests {
 		a := parse(t, tt.in)

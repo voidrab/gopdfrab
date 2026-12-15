@@ -12,6 +12,18 @@ import (
 	"github.com/voidrab/gopdfrab/internal/pdfgen"
 )
 
+// TestXMLTooDeep is well-formed to Inspect but nested past what Read takes.
+func TestXMLTooDeep(t *testing.T) {
+	deep := `<rsm:CrossIndustryInvoice xmlns:rsm="` + ciiNamespace + `">` +
+		strings.Repeat("<a>", 100) + strings.Repeat("</a>", 100) + `</rsm:CrossIndustryInvoice>`
+	if _, err := ReadXML([]byte(deep)); !errors.Is(err, ErrInvalidInvoice) {
+		t.Errorf("ReadXML: %v, want ErrInvalidInvoice", err)
+	}
+	if _, err := VerifyXML([]byte(deep)); !errors.Is(err, ErrInvalidInvoice) {
+		t.Errorf("VerifyXML: %v, want ErrInvalidInvoice", err)
+	}
+}
+
 func TestFlavorNames(t *testing.T) {
 	for f, want := range map[Flavor]string{ZUGFeRD1: "ZUGFeRD 1.0", ZUGFeRD2: "ZUGFeRD 2.0", FacturX: "Factur-X / ZUGFeRD 2.1+", UnknownFlavor: "unknown"} {
 		if f.String() != want {

@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -470,5 +473,158 @@ func TestInvoiceExportErrors(t *testing.T) {
 	args := append(append([]string{"invoice", "export"}, ok...), "--bu-key", "ae=94", "--bu-key", "19=9", rc)
 	if code := run(context.Background(), args, &stdout, &stderr); code != exitValid {
 		t.Errorf("bu-key: exit %d: %s", code, stderr.String())
+	}
+}
+
+// TestInvoiceFileSniffing covers the files the sniffers cannot open or read.
+func TestInvoiceFileSniffing(t *testing.T) {
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "missing.xml")
+	if _, err := fileIsXML(missing); err == nil {
+		t.Error("fileIsXML of a missing file succeeded")
+	}
+	// A directory opens but cannot be read.
+	if _, err := fileIsXML(dir); err == nil {
+		t.Error("fileIsXML of a directory succeeded")
+	}
+	if fileIsInvoiceXML(missing) {
+		t.Error("a missing file is an invoice XML")
+	}
+	if _, err := readInvoiceFile(missing, nil); err == nil {
+		t.Error("readInvoiceFile of a missing file succeeded")
+	}
+
+	_, xmlPath := writeInvoiceInputs(t)
+	data, err := os.ReadFile(xmlPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tt := range map[string]struct {
+		content string
+		want    bool
+	}{
+		"declared charset": {strings.Replace(string(data), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>", 1), true},
+		"not well-formed":  {"<a><b></a>", false},
+		"empty":            {"", false},
+		"other root":       {"<html/>", false},
+	} {
+		p := filepath.Join(dir, strings.ReplaceAll(name, " ", "-")+".xml")
+		if err := os.WriteFile(p, []byte(tt.content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := fileIsInvoiceXML(p); got != tt.want {
+			t.Errorf("%s: fileIsInvoiceXML = %v, want %v", name, got, tt.want)
+		}
+	}
+}
+
+// TestCollectInvoiceFilesUnreadableSubdirectory fails the collection, as
+// collectPDFs does, rather than leave an invoice out of an export.
+func TestCollectInvoiceFilesUnreadableSubdirectory(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs POSIX permissions enforced for the current user")
+	}
+	dir := t.TempDir()
+	locked := filepath.Join(dir, "locked")
+	if err := os.Mkdir(locked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+	if got, err := collectInvoiceFiles([]string{dir}); !errors.Is(err, os.ErrPermission) || got != nil {
+		t.Errorf("collectInvoiceFiles over an unreadable subdirectory = %v, %v; want nil, a permission error", got, err)
+	}
+	if _, err := collectInvoiceFiles([]string{filepath.Join(dir, "gone")}); err == nil {
+		t.Error("collectInvoiceFiles of a missing path succeeded")
+	}
+}
+
+// TestInvoiceVerifyXMLRulesNotChecked names a profile EN 16931 does not apply
+// to, so the text says the rules were not run.
+func TestInvoiceVerifyXMLRulesNotChecked(t *testing.T) {
+	_, xmlPath := writeInvoiceInputs(t)
+	data, err := os.ReadFile(xmlPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	minimum := filepath.Join(t.TempDir(), "minimum.xml")
+	if err := os.WriteFile(minimum, []byte(strings.Replace(string(data), "urn:cen.eu:en16931:2017", "urn:factur-x.eu:1p0:minimum", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), []string{"invoice", "verify", minimum}, &stdout, &stderr); code != exitValid {
+		t.Fatalf("exit %d\n%s%s", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "en16931: not checked") {
+		t.Errorf("output:\n%s", stdout.String())
+	}
+}
+
+// TestInvoiceReadFailures covers show and export on inputs that cannot be
+// read as PDF or as an invoice, and on outputs that cannot be written.
+func TestInvoiceReadFailures(t *testing.T) {
+	ctx := context.Background()
+	pdfPath, xmlPath := writeInvoiceInputs(t)
+	dir := t.TempDir()
+	write := func(name string, b []byte) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	junk := write("junk.pdf", []byte("not a pdf"))
+	broken := write("broken.pdf", brokenInvoicePDF())
+	html := write("other.xml", []byte("<html/>"))
+	plainDir := t.TempDir()
+	plain, err := os.ReadFile(pdfPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(plainDir, "plain.pdf"), plain, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	nowhere := filepath.Join(dir, "missing-dir", "out")
+	datev := []string{"--format", "datev", "--consultant", "1", "--client", "2"}
+
+	tests := []struct {
+		name   string
+		args   []string
+		stdout io.Writer
+		want   int
+		stderr string
+	}{
+		{"show: flag error", []string{"invoice", "show", "--nope"}, nil, exitError, "flag provided but not defined"},
+		{"show: not a PDF", []string{"invoice", "show", junk}, nil, exitError, "open " + junk},
+		{"show: undecodable invoice", []string{"invoice", "show", broken}, nil, exitError, "factur-x.xml"},
+		{"show: XML that is no invoice", []string{"invoice", "show", html}, nil, exitError, html},
+		{"show: failing stdout", []string{"invoice", "show", xmlPath}, errWriter{}, exitError, "write failed"},
+		{"show: unwritable output", []string{"invoice", "show", "-o", nowhere, xmlPath}, nil, exitError, "write " + nowhere},
+		{"export: not a PDF", []string{"invoice", "export", "--format", "json", junk}, nil, exitError, junk},
+		{"export: undecodable invoice", []string{"invoice", "export", "--format", "json", broken}, nil, exitError, "factur-x.xml"},
+		{"export: only a plain PDF in a directory", []string{"invoice", "export", "--format", "json", plainDir}, nil, exitError, "no invoice found"},
+		{"export: quote as separator", []string{"invoice", "export", "--format", "csv", "--separator", `"`, xmlPath}, nil, exitError, "invalid field or comment delimiter"},
+		{"export: failing stdout", []string{"invoice", "export", "--format", "json", xmlPath}, errWriter{}, exitError, "write failed"},
+		{"export: unwritable output", append(append([]string{"invoice", "export", "-o", nowhere}, datev...), xmlPath), nil, exitError, "write " + nowhere},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			var out io.Writer = &stdout
+			if tt.stdout != nil {
+				out = tt.stdout
+			}
+			if code := run(ctx, tt.args, out, &stderr); code != tt.want {
+				t.Errorf("exit %d, want %d\n%s", code, tt.want, stderr.String())
+			}
+			if !strings.Contains(stderr.String(), tt.stderr) {
+				t.Errorf("stderr lacks %q:\n%s", tt.stderr, stderr.String())
+			}
+			if stdout.Len() != 0 {
+				t.Errorf("wrote output despite the error:\n%.100s", stdout.String())
+			}
+		})
 	}
 }
