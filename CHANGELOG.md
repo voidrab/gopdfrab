@@ -20,6 +20,15 @@ Everything under `internal/` may change in any release.
 
 ## [Unreleased]
 
+### Added
+
+- The GitHub Action gains a `mode` input. With `mode: invoice` it runs
+  `gopdfrab invoice verify` and checks each file as a ZUGFeRD or Factur-X
+  e-invoice against PDF/A-3b, the invoice container rules, EN 16931 and the
+  XRechnung rules, with an annotation per failing invoice that names its
+  first error and a job summary. It needs gopdfrab 1.10.0 or later. The
+  default, `pdfa`, keeps the existing behavior.
+
 ## [1.10.0] - 2026-12-12
 
 ### Added

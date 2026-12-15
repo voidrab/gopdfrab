@@ -1,17 +1,21 @@
 name: PDF/A check (gopdfrab)
-description: Verify PDF files against PDF/A-1b or PDF/A-2b in CI, with annotations and a job summary.
+description: Verify PDF files against PDF/A, or ZUGFeRD and Factur-X e-invoices against EN 16931, in CI, with annotations and a job summary.
 author: voidrab
 branding:
   icon: file-text
   color: red
 
 inputs:
+  mode:
+    description: What to check. pdfa (each file against the PDF/A profile) or invoice (each file as a ZUGFeRD or Factur-X e-invoice, against PDF/A-3b, the invoice rules, EN 16931 and, for XRechnung, the KoSIT rules; needs gopdfrab 1.10.0 or later).
+    required: false
+    default: pdfa
   paths:
     description: Files or directories to verify, one per line. Directories are searched recursively for PDFs.
     required: false
     default: .
   profile:
-    description: Conformance profile, pdfa1b, legacy1b, pdfa2b or pdf.
+    description: Conformance profile, pdfa1b, legacy1b, pdfa2b or pdf. Ignored in invoice mode, which always uses PDF/A-3b.
     required: false
     default: pdfa1b
   version:
@@ -40,10 +44,10 @@ outputs:
     description: pass, fail or error -- the worst outcome over all files.
     value: ${{ steps.verify.outputs.result }}
   passed:
-    description: Number of conformant files.
+    description: Number of conformant files (valid invoices in invoice mode).
     value: ${{ steps.verify.outputs.passed }}
   failed:
-    description: Number of non-conformant files.
+    description: Number of non-conformant files (invalid invoices in invoice mode).
     value: ${{ steps.verify.outputs.failed }}
   errored:
     description: Number of files that could not be read.
@@ -62,10 +66,11 @@ runs:
         GH_TOKEN: ${{ inputs.token }}
       run: bash "$GITHUB_ACTION_PATH/install.sh"
 
-    - name: Verify PDF/A
+    - name: Verify
       id: verify
       shell: bash
       env:
+        INPUT_MODE: ${{ inputs.mode }}
         INPUT_PATHS: ${{ inputs.paths }}
         INPUT_PROFILE: ${{ inputs.profile }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
