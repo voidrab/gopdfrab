@@ -45,6 +45,8 @@ func TestWriteCIIRoundTrip(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := mustRead(t, data)
+			// A UBL invoice is written as CII: its content is the same.
+			want.Syntax = CII
 			out, err := WriteCII(want, "")
 			if err != nil {
 				t.Fatal(err)

@@ -196,6 +196,7 @@ func readUBLParty(p *node, legal bool) Party {
 		Given:       true,
 		Name:        p.str("PartyName", "Name"),
 		LegalID:     p.str("PartyLegalEntity", "CompanyID"),
+		LegalScheme: strings.TrimSpace(p.attr("schemeID", "PartyLegalEntity", "CompanyID")),
 		Email:       p.str("EndpointID"),
 		EmailScheme: strings.TrimSpace(p.attr("schemeID", "EndpointID")),
 		EmailGiven:  p.has("EndpointID"),
