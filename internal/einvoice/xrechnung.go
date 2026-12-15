@@ -11,6 +11,9 @@ import (
 // Schematron for CII states them (xrechnung-schematron v2.6.0 of
 // 2026-08-31, for XRechnung 3.0, https://github.com/itplr-kosit/xrechnung-schematron),
 // with the severities of KoSIT's validator configuration of the same date.
+// The UBL Schematron states the same rules on the UBL elements, which
+// Content abstracts; only those on element names and formats (BR-DE-22,
+// BR-TMP-7, BR-DEX-15) differ, and BR-TMP-7 and BR-DEX-15 are CII's alone.
 // They apply when the specification identifier (BT-24) names XRechnung.
 
 // xrMode says which XRechnung, if any, an invoice claims to be.
@@ -123,10 +126,12 @@ func (j *judge) xrechnung() {
 				lineName(i, l), strings.TrimSpace(l.GrossQty.Text), l.GrossUnit, strings.TrimSpace(l.BaseQty.Text), l.BaseUnit)
 		}
 	}
-	j.xrDates()
+	if c.Syntax != UBL {
+		j.xrDates() // UBL's xs:date has no format
+	}
 	switch j.xr {
 	case xrExtension:
-		if c.root.find("ParentLineID") != nil && len(c.Lines) > 0 {
+		if c.Syntax == CII && c.root.find("ParentLineID") != nil && len(c.Lines) > 0 {
 			warn("BR-DEX-15", "the invoice has sub invoice lines (ParentLineID), which XRechnung does not support")
 		}
 	case xrCVD:
@@ -213,6 +218,21 @@ func (j *judge) xrSkonto() {
 // xrFileNames judges BR-DE-22: no two additional supporting documents with
 // the same parent carry attachments of the same file name.
 func (j *judge) xrFileNames() {
+	if j.c.Syntax == UBL {
+		// UBL: the attachments of the invoice's AdditionalDocumentReference.
+		seen := map[string]bool{}
+		for _, d := range j.c.root.all("AdditionalDocumentReference") {
+			for _, a := range d.all("Attachment", "EmbeddedDocumentBinaryObject") {
+				if f, ok := a.attrs["filename"]; ok {
+					if seen[f] {
+						j.fatal("BR-DE-22", "two attached documents (BT-125) have the file name %q", f)
+					}
+					seen[f] = true
+				}
+			}
+		}
+		return
+	}
 	j.c.root.walk(func(n *node, _ []*node) {
 		seen := map[string]bool{}
 		for _, d := range n.kids {
@@ -247,6 +267,9 @@ func (j *judge) xrPayments() {
 	mandate := false
 	for _, t := range c.Terms {
 		mandate = mandate || t.Mandate != ""
+	}
+	for _, p := range c.Payments {
+		mandate = mandate || p.Mandate != ""
 	}
 	debitIBAN := false
 	for _, p := range c.Payments {

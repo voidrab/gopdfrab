@@ -82,6 +82,23 @@ func TestInspect(t *testing.T) {
 	}
 	if x, err := Inspect([]byte(`<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>`)); err != nil || x.Flavor != UnknownFlavor {
 		t.Errorf("UBL: %+v, %v", x, err)
+	} else if p := x.rootProblem(); !strings.Contains(p, "UBL") || !strings.Contains(p, "require a CII") {
+		t.Errorf("UBL root problem %q", p)
+	}
+	// A UBL root in the wrong namespace, and another syntax, are no UBL invoice.
+	for _, doc := range []string{
+		`<CreditNote xmlns="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"/>`,
+		`<Order xmlns="urn:oasis:names:specification:ubl:schema:xsd:Order-2"/>`,
+		`<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"/>`,
+		`<Invoice/>`,
+	} {
+		x, err := Inspect([]byte(doc))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, ubl := x.rootProblem(), strings.Contains(x.rootProblem(), "UBL"); ubl != strings.HasPrefix(doc, "<CreditNote") {
+			t.Errorf("%s: root problem %q", doc, got)
+		}
 	}
 }
 

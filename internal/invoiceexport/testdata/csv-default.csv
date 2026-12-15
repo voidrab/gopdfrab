@@ -1,0 +1,5 @@
+number;issueDate;dueDate;sellerName;sellerVatId;buyerName;currency;netTotal;vatTotal;grossTotal;amountDue;iban;buyerReference
+RAB-2026-0042;2026-12-10;2026-12-24;Warren Supplies GmbH;DE999999999;Meadow Pets SARL;EUR;230,00;35,30;265,30;250,00;DE02120300000000202051;
+HOP-2026-117;2026-12-10;2027-01-09;Hopper Woodworks GmbH;DE999999999;Stadt Musterhausen;EUR;120,00;22,80;142,80;142,80;DE02120300000000202051;04011000-12345-67
+RAB-2026-0043;2026-12-11;;Warren Supplies GmbH;DE999999999;Alpine Hops GmbH;EUR;920,00;0,00;920,00;920,00;;
+CLUB-17;2026-12-01;;Rabbit Breeders Club e.V.;;Jane Doe;EUR;57,00;0,00;57,00;57,00;;

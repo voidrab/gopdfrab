@@ -67,7 +67,7 @@ func usage(w io.Writer) {
 usage:
   gopdfrab verify  [flags] <path-or-dir>...   verify conformance (dirs walked recursively)
   gopdfrab convert [flags] <input> [output]   rewrite a PDF towards conformance
-  gopdfrab invoice <verify|extract|embed>      ZUGFeRD / Factur-X electronic invoices
+  gopdfrab invoice <verify|extract|embed|show|export> ZUGFeRD / Factur-X electronic invoices
   gopdfrab version                            print the version
   gopdfrab help                               show this help
 

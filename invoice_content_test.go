@@ -207,6 +207,26 @@ func TestVerifyInvoiceCancelledPartway(t *testing.T) {
 	}
 }
 
+// TestPageTextsGaps separates glyphs on one line by a space where the text
+// jumps right, and puts a line break where it moves down.
+func TestPageTextsGaps(t *testing.T) {
+	b := pdfgen.NewBuilder("%PDF-1.7\n")
+	b.Obj(1, "<< /Type /Catalog /Pages 2 0 R >>")
+	b.Obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+	b.Obj(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>")
+	b.StreamObj(4, "<<", []byte("BT /F1 10 Tf 10 100 Td (A) Tj 50 0 Td (B) Tj -50 -20 Td (C) Tj ET"))
+	b.Obj(5, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
+	doc, err := OpenBytes(b.FinishClassic("<< /Size 6 /Root 1 0 R >>"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer doc.Close()
+	pages, shown, err := doc.pageTexts(context.Background())
+	if err != nil || !shown || len(pages) != 1 || pages[0] != "A B\nC" {
+		t.Errorf("pageTexts = %q, shown %v, err %v", pages, shown, err)
+	}
+}
+
 // TestPageTextsUnmappedGlyphs reads a page whose font does not say what its
 // codes mean: its glyphs are spaces, and the page shows no text.
 func TestPageTextsUnmappedGlyphs(t *testing.T) {

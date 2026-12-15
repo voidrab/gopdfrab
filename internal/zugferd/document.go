@@ -118,6 +118,11 @@ func CheckRules(inv *Invoice) ([]Issue, bool) {
 	if err != nil {
 		return nil, false
 	}
+	return rulesOf(c), true
+}
+
+// rulesOf judges c against EN 16931 and returns the rules broken as Issues.
+func rulesOf(c *einvoice.Content) []Issue {
 	var out []Issue
 	for _, f := range einvoice.Rules(c) {
 		sev := Error
@@ -126,7 +131,7 @@ func CheckRules(inv *Invoice) ([]Issue, bool) {
 		}
 		out = append(out, Issue{Code: f.Rule, Severity: sev, Message: f.Message})
 	}
-	return out, true
+	return out
 }
 
 // ErrorCount returns how many of issues are errors.
@@ -254,7 +259,7 @@ func Prepare(inv Invoice, now time.Time) (AttachOptions, Metadata, error) {
 		return bad("%v", err)
 	}
 	if x.Flavor == UnknownFlavor {
-		return bad("the root element is {%s}%s, not a CII CrossIndustryInvoice or ZUGFeRD 1.0 CrossIndustryDocument", x.Namespace, x.Root)
+		return bad("%s", x.rootProblem())
 	}
 	f := inv.Flavor
 	switch {

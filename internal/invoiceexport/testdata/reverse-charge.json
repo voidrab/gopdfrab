@@ -1,0 +1,79 @@
+{
+  "number": "RAB-2026-0043",
+  "typeCode": "380",
+  "issueDate": "2026-12-11",
+  "currency": "EUR",
+  "seller": {
+    "name": "Warren Supplies GmbH",
+    "vatId": "DE999999999",
+    "address": {
+      "postCode": "10115",
+      "city": "Berlin",
+      "country": "DE"
+    }
+  },
+  "buyer": {
+    "name": "Alpine Hops GmbH",
+    "vatId": "ATU99999999",
+    "address": {
+      "postCode": "6020",
+      "city": "Innsbruck",
+      "country": "AT"
+    }
+  },
+  "payment": {
+    "accounts": [
+      {
+        "typeCode": "30",
+        "account": "4711-0815"
+      }
+    ]
+  },
+  "lines": [
+    {
+      "id": "B1",
+      "name": "Hutch installation",
+      "quantity": "2",
+      "unitCode": "DAY",
+      "netPrice": "400.00",
+      "vatCategory": "AE",
+      "vatRate": "0",
+      "netAmount": "800.00"
+    },
+    {
+      "id": "B2",
+      "name": "Veterinary training course",
+      "quantity": "4",
+      "unitCode": "HUR",
+      "netPrice": "25.00",
+      "vatCategory": "E",
+      "vatRate": "0.00",
+      "netAmount": "100.00"
+    }
+  ],
+  "vatBreakdown": [
+    {
+      "category": "AE",
+      "rate": "0",
+      "basis": "820.00",
+      "tax": "0.00",
+      "exemptReason": "Reverse charge",
+      "exemptCode": "VATEX-EU-AE"
+    },
+    {
+      "category": "E",
+      "rate": "0",
+      "basis": "100.00",
+      "tax": "0.00",
+      "exemptReason": "Exempt training services"
+    }
+  ],
+  "totals": {
+    "lineTotal": "900.00",
+    "chargeTotal": "20.00",
+    "netTotal": "920.00",
+    "vatTotal": "0.00",
+    "grossTotal": "920.00",
+    "amountDue": "920.00"
+  }
+}

@@ -16,6 +16,11 @@ const (
 	// ZUGFeRD1 is ZUGFeRD 1.0's CrossIndustryDocument. Its content is read
 	// for Match, but EN 16931 predates it and its rules do not apply.
 	ZUGFeRD1
+	// UBL is OASIS UBL 2.1, an Invoice or a CreditNote, the syntax of
+	// XRechnung UBL and Peppol BIS Billing 3.0, to which EN 16931's UBL
+	// binding applies. Its dates are read as CII's format 102 and its
+	// note subject codes are dropped from the notes.
+	UBL
 )
 
 // Content is the business content of an invoice, by EN 16931 business
@@ -76,6 +81,18 @@ type Date struct {
 	Format string // its format attribute, "102" for YYYYMMDD
 	Time   time.Time
 	Set    bool // read as a date
+}
+
+// String returns the date as YYYY-MM-DD, as YYYY-MM for format 610, and
+// Text as written when the date was not read.
+func (d Date) String() string {
+	if !d.Set {
+		return d.Text
+	}
+	if d.Format == "610" {
+		return d.Time.Format("2006-01")
+	}
+	return d.Time.Format("2006-01-02")
 }
 
 func parseDate(text, format string) Date {
@@ -142,6 +159,12 @@ type Party struct {
 	EmailGiven  bool     // a URIUniversalCommunication is there
 	Address     Address  // BG-5 / BG-8 / BG-12 / BG-15
 	Contact     Contact  // BG-6 / BG-9
+
+	// LegalScheme is the scheme identifier of LegalID (BT-30-1, BT-47-1,
+	// BT-61-1); GlobalSchemes are those of the IDs written as GlobalID,
+	// that is of IDs[len(LocalIDs):], in order (BT-29-1, BT-46-1).
+	LegalScheme   string
+	GlobalSchemes []string
 }
 
 // Address is a postal address.
@@ -187,6 +210,7 @@ type PaymentMeans struct {
 	TypeCode  string // BT-81 (UNTDID 4461: 58 SEPA credit transfer, 59 SEPA direct debit, ...)
 	IBAN      string // BT-84 payment account identifier, when an IBAN
 	Account   string // BT-84 when a proprietary ID
+	AccName   string // BT-85 payment account name
 	BIC       string // BT-86
 	Mandate   string // BT-89 direct debit mandate reference
 	DebitIBAN string // BT-91 debited account
@@ -277,13 +301,17 @@ type Totals struct {
 	DuePayable     Amount // BT-115 amount due for payment
 }
 
-// Read reads the content of a CII D16B or ZUGFeRD 1.0 invoice. It fails
-// only when data is not well-formed XML or its root is neither; missing
-// terms are left empty, for Rules to report.
+// Read reads the content of a CII D16B, ZUGFeRD 1.0 or UBL 2.1 invoice
+// (Invoice or CreditNote). It fails only when data is not well-formed XML
+// or its root is none of them; missing terms are left empty, for Rules to
+// report.
 func Read(data []byte) (*Content, error) {
 	root, err := parseTree(data)
 	if err != nil {
 		return nil, err
+	}
+	if root.space == ublInvoiceNS && root.name == "Invoice" || root.space == ublCreditNoteNS && root.name == "CreditNote" {
+		return readUBL(root), nil
 	}
 	c := &Content{root: root}
 	switch root.name {
@@ -292,7 +320,7 @@ func Read(data []byte) (*Content, error) {
 		// tells them apart by namespace.
 		c.Syntax = CII
 	default:
-		return nil, fmt.Errorf("%w: the root element is %s, not a Cross Industry Invoice", errNotXML, root.name)
+		return nil, fmt.Errorf("%w: the root element is %s, not a Cross Industry Invoice or a UBL Invoice or CreditNote", errNotXML, root.name)
 	}
 	if isZF1(data) {
 		c.Syntax = ZUGFeRD1
@@ -334,6 +362,7 @@ func Read(data []byte) (*Content, error) {
 			TypeCode:       pm.str("TypeCode"),
 			IBAN:           pm.str("PayeePartyCreditorFinancialAccount", "IBANID"),
 			Account:        pm.str("PayeePartyCreditorFinancialAccount", "ProprietaryID"),
+			AccName:        pm.str("PayeePartyCreditorFinancialAccount", "AccountName"),
 			BIC:            pm.str("PayeeSpecifiedCreditorFinancialInstitution", "BICID"),
 			DebitIBAN:      pm.str("PayerPartyDebtorFinancialAccount", "IBANID"),
 			CardID:         pm.str("ApplicableTradeSettlementFinancialCard", "ID"),
@@ -444,6 +473,7 @@ func readParty(p *node) Party {
 	addr := p.get("PostalTradeAddress")
 	contact := p.get("DefinedTradeContact")
 	out := Party{
+		LegalScheme: strings.TrimSpace(p.attr("schemeID", "SpecifiedLegalOrganization", "ID")),
 		Given:       true,
 		Name:        p.str("Name"),
 		TradingName: p.str("SpecifiedLegalOrganization", "TradingBusinessName"),
@@ -476,6 +506,7 @@ func readParty(p *node) Party {
 	}
 	for _, id := range p.all("GlobalID") {
 		out.IDs = append(out.IDs, id.text)
+		out.GlobalSchemes = append(out.GlobalSchemes, strings.TrimSpace(id.attrs["schemeID"]))
 	}
 	for _, t := range p.all("SpecifiedTaxRegistration", "ID") {
 		switch t.attrs["schemeID"] {

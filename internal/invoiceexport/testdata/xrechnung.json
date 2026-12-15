@@ -1,0 +1,76 @@
+{
+  "number": "HOP-2026-117",
+  "typeCode": "380",
+  "issueDate": "2026-12-10",
+  "dueDate": "2027-01-09",
+  "currency": "EUR",
+  "buyerReference": "04011000-12345-67",
+  "seller": {
+    "name": "Hopper Woodworks GmbH",
+    "vatId": "DE999999999",
+    "address": {
+      "line1": "Burrow Lane 3",
+      "postCode": "10115",
+      "city": "Berlin",
+      "country": "DE"
+    },
+    "email": "invoices@hopper.example",
+    "contactEmail": "erika.hase@hopper.example"
+  },
+  "buyer": {
+    "name": "Stadt Musterhausen",
+    "address": {
+      "line1": "Rathausplatz 1",
+      "postCode": "12345",
+      "city": "Musterhausen",
+      "country": "DE"
+    },
+    "email": "04011000-12345-67"
+  },
+  "payment": {
+    "terms": "Payable within 30 days.\n#SKONTO#TAGE=10#PROZENT=2.00#",
+    "accounts": [
+      {
+        "typeCode": "58",
+        "iban": "DE02120300000000202051"
+      }
+    ]
+  },
+  "lines": [
+    {
+      "id": "1",
+      "name": "Rabbit hutch, oak",
+      "quantity": "2",
+      "unitCode": "H87",
+      "netPrice": "50.00",
+      "vatCategory": "S",
+      "vatRate": "19",
+      "netAmount": "100.00"
+    },
+    {
+      "id": "2",
+      "name": "Assembly",
+      "quantity": "1",
+      "unitCode": "HUR",
+      "netPrice": "20.00",
+      "vatCategory": "S",
+      "vatRate": "19",
+      "netAmount": "20.00"
+    }
+  ],
+  "vatBreakdown": [
+    {
+      "category": "S",
+      "rate": "19",
+      "basis": "120.00",
+      "tax": "22.80"
+    }
+  ],
+  "totals": {
+    "lineTotal": "120.00",
+    "netTotal": "120.00",
+    "vatTotal": "22.80",
+    "grossTotal": "142.80",
+    "amountDue": "142.80"
+  }
+}

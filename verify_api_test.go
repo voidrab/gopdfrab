@@ -13,10 +13,10 @@ import (
 	"github.com/voidrab/gopdfrab/verify"
 )
 
-// isConvertOnly reports whether a root identifier belongs to conversion or to
+// isConvertOnly reports whether a root identifier belongs to conversion, to
 // page viewing (Page, Pages, RenderOptions, ErrPageRange, the text and link
-// types Rect, Glyph and Link, and the signature API), and so has no
-// counterpart in the verify package.
+// types Rect, Glyph and Link, and the signature API) or to building an
+// invoice, and so has no counterpart in the verify package.
 func isConvertOnly(name string) bool {
 	switch name {
 	case "PageFidelity", "RasterDrop", "ErrUnresolvableGraph",
@@ -27,7 +27,16 @@ func isConvertOnly(name string) bool {
 		// verify package leaves out.
 		return true
 	}
-	return signatureAPI[name] || strings.Contains(name, "Convert")
+	return signatureAPI[name] || invoiceBuilderAPI[name] || strings.Contains(name, "Convert")
+}
+
+// invoiceBuilderAPI is the root package's API for making an invoice in code,
+// which produces XML for ConvertInvoice to embed and so goes with it, not
+// with verification.
+var invoiceBuilderAPI = map[string]bool{
+	"BuildInvoiceXML": true, "CompleteInvoice": true, "NewInvoiceAmount": true, "NewInvoiceDate": true,
+	"InvoiceGuidelineEN16931": true, "InvoiceGuidelineXRechnung": true,
+	"InvoiceGuidelineFacturXBasic": true, "InvoiceGuidelineFacturXExtended": true,
 }
 
 // signatureAPI is the root package's digital-signature API, which serves

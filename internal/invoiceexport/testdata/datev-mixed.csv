@@ -1,0 +1,4 @@
+"EXTF";700;21;"Buchungsstapel";13;20261215093015123;;"RE";"gopdfrab";"";1234567;12345;20260101;4;20261201;20261210;"Eingangsrechnungen";"";1;0;0;"EUR";;"";;;"03";"";;;""
+"Umsatz (ohne Soll/Haben-Kz)";"Soll/Haben-Kennzeichen";"WKZ Umsatz";"Kurs";"Basis-Umsatz";"WKZ Basis-Umsatz";"Konto";"Gegenkonto (ohne BU-Schlüssel)";"BU-Schlüssel";"Belegdatum";"Belegfeld 1";"Belegfeld 2";"Skonto";"Buchungstext"
+142,80;"S";"EUR";;;;4900;70000;9;1012;"HOP-2026-117";;;"Hopper Woodworks GmbH"
+57,00;"S";"EUR";;;;4900;70000;;0112;"CLUB-17";;;"Rabbit Breeders Club e.V."
