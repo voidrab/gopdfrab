@@ -159,6 +159,12 @@ type Party struct {
 	EmailGiven  bool     // a URIUniversalCommunication is there
 	Address     Address  // BG-5 / BG-8 / BG-12 / BG-15
 	Contact     Contact  // BG-6 / BG-9
+
+	// LegalScheme is the scheme identifier of LegalID (BT-30-1, BT-47-1,
+	// BT-61-1); GlobalSchemes are those of the IDs written as GlobalID,
+	// that is of IDs[len(LocalIDs):], in order (BT-29-1, BT-46-1).
+	LegalScheme   string
+	GlobalSchemes []string
 }
 
 // Address is a postal address.
@@ -467,6 +473,7 @@ func readParty(p *node) Party {
 	addr := p.get("PostalTradeAddress")
 	contact := p.get("DefinedTradeContact")
 	out := Party{
+		LegalScheme: strings.TrimSpace(p.attr("schemeID", "SpecifiedLegalOrganization", "ID")),
 		Given:       true,
 		Name:        p.str("Name"),
 		TradingName: p.str("SpecifiedLegalOrganization", "TradingBusinessName"),
@@ -499,6 +506,7 @@ func readParty(p *node) Party {
 	}
 	for _, id := range p.all("GlobalID") {
 		out.IDs = append(out.IDs, id.text)
+		out.GlobalSchemes = append(out.GlobalSchemes, strings.TrimSpace(id.attrs["schemeID"]))
 	}
 	for _, t := range p.all("SpecifiedTaxRegistration", "ID") {
 		switch t.attrs["schemeID"] {
