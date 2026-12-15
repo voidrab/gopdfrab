@@ -28,6 +28,44 @@ Everything under `internal/` may change in any release.
   XRechnung rules, with an annotation per failing invoice that names its
   first error and a job summary. It needs gopdfrab 1.10.0 or later. The
   default, `pdfa`, keeps the existing behavior.
+- Standalone invoice XML. `ReadInvoiceXML` reads the business content of a
+  Cross Industry Invoice or a UBL 2.1 Invoice or CreditNote without a PDF, and
+  `VerifyInvoiceXML` and `VerifyInvoiceXMLContext` judge it by the EN 16931
+  rules, and for an XRechnung the KoSIT rules, that `VerifyInvoice` applies to
+  an embedded invoice. The content is an `InvoiceData`, with `InvoiceParty`,
+  `InvoiceLine`, `InvoiceVATBreakdown`, `InvoiceTotals` and the other
+  `Invoice` types, and the verdict an `InvoiceXMLResult`. All of it is in the
+  `verify` package too.
+- UBL 2.1 invoices and credit notes, XRechnung UBL and Peppol BIS Billing 3.0,
+  are read and judged by the same rules as CII when the specification
+  identifier is EN 16931's, Peppol's or XRechnung's. `InvoiceSyntaxUBL` names
+  the syntax. A UBL invoice cannot be embedded in a PDF, because ZUGFeRD and
+  Factur-X require CII. The UBL syntax rules and the Peppol BIS rules are not
+  checked.
+- `RenderInvoiceHTML` renders an invoice as a self-contained HTML page in
+  German or English, with no script and every value escaped.
+- Invoice export. `InvoiceJSON`, `WriteInvoiceCSV` and `WriteInvoiceDATEV`
+  write the content of invoices as JSON, as CSV that German Excel opens, and as
+  a DATEV Buchungsstapel, with `InvoiceCSVOptions`, `InvoiceDATEVOptions` and
+  `ErrInvoiceBUKeyRequired`. CSV text that a spreadsheet would run as a
+  formula gets a leading apostrophe. The DATEV accounts and BU keys are
+  defaults to be confirmed with the tax advisor, and the layout should be
+  test-imported into the DATEV software.
+- An invoice builder. `BuildInvoiceXML` writes an `InvoiceData` as CII XML for
+  the guidelines `InvoiceGuidelineEN16931`, `InvoiceGuidelineXRechnung`,
+  `InvoiceGuidelineFacturXBasic` and `InvoiceGuidelineFacturXExtended`,
+  `CompleteInvoice` fills the amounts that follow from the others, and
+  `NewInvoiceAmount` and `NewInvoiceDate` make amounts and dates.
+- `gopdfrab invoice verify` takes XML files, CII and UBL, as well as PDFs; a
+  directory walk includes the `.xml` files whose root element is an invoice's.
+  `gopdfrab invoice show` writes the readable HTML page of a PDF's or an XML's
+  invoice, with `--lang`. `gopdfrab invoice export` writes JSON, CSV or DATEV,
+  with `--format`, `--lines`, `--decimal-point`, `--separator`, `--consultant`,
+  `--client`, `--fiscal-year-start`, `--creditor-account`,
+  `--expense-account` and `--bu-key`.
+- WebAssembly: `gopdfrabVerifyInvoiceXML`, `gopdfrabRenderInvoice` and
+  `gopdfrabExportInvoice` in both builds. The export gives JSON or CSV; DATEV
+  is left to the Go API and the command line.
 
 ## [1.10.0] - 2026-12-12
 

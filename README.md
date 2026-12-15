@@ -36,6 +36,11 @@ GitHub Action, and as WebAssembly.
   electronic invoicing in Germany and France. gopdfrab extracts the embedded
   invoice XML, checks the invoice container and its metadata, and creates a
   conformant invoice from any PDF and its XML.
+- Standalone invoice XML. gopdfrab reads and judges Cross Industry Invoice and
+  UBL 2.1 invoices and credit notes, such as XRechnung and Peppol BIS Billing
+  files, without a PDF, shows an invoice as a readable HTML page, exports its
+  content as JSON, CSV or a DATEV Buchungsstapel, and builds CII invoice XML
+  from Go code.
 - Conversion repairs fonts, colour spaces, metadata, annotations and embedded
   files in place and rasterizes a page only when no other repair is possible.
   Each conversion reports which content could not be carried over.
@@ -136,6 +141,9 @@ os.WriteFile("invoice.xml", inv.XML, 0o644)
 gopdfrab invoice verify invoices/                  # PASS or FAIL per file, with invoice, EN 16931 and PDF/A-3b issues
 gopdfrab invoice extract -o invoice.xml in.pdf     # write the embedded XML to a file (-o - for stdout)
 gopdfrab invoice embed in.pdf invoice.xml out.pdf  # create a PDF/A-3b invoice
+gopdfrab invoice verify xrechnung.xml              # judge a standalone CII or UBL XML file
+gopdfrab invoice show --lang en in.pdf             # write the invoice as a readable HTML page
+gopdfrab invoice export --format csv invoices/     # write the invoices' content as JSON, CSV or DATEV
 ```
 
 ### Creating an invoice
@@ -239,6 +247,163 @@ result for each sample. The tests also convert each sample with
 `ConvertInvoice`. Because FeRD publishes the samples without a licence, they
 are downloaded at test time and not stored in the repository.
 
+### Standalone invoice XML
+
+XRechnung invoices are usually exchanged as the XML alone, without a PDF.
+`ReadInvoiceXML` reads the business content of such a file into an
+`InvoiceData`, which holds the terms of EN 16931 by their BT and BG numbers,
+and `VerifyInvoiceXML` (or `VerifyInvoiceXMLContext`) judges it by the rules
+that `VerifyInvoice` applies to an embedded invoice, with the same result
+fields: `Valid`, `Rules`, `RulesChecked`, `Profile` and `Guideline`. Both are
+also in the `verify` package.
+
+```go
+res, err := gopdfrab.VerifyInvoiceXML(xml) // or ReadInvoiceXML to read without judging
+fmt.Println(res.Valid, res.Profile, res.RulesChecked) // true XRECHNUNG true
+for _, r := range res.Rules {
+    fmt.Println(r.Severity, r.Code, r.Message) // e.g. warning BR-DE-TMP-32 ...
+}
+```
+
+The XML can be a Cross Industry Invoice (ZUGFeRD 2, Factur-X, XRechnung CII)
+or a UBL 2.1 `Invoice` or `CreditNote` (XRechnung UBL, Peppol BIS Billing
+3.0). `InvoiceData.Syntax` says which: `InvoiceSyntaxCII`, `InvoiceSyntaxUBL`
+or, for a ZUGFeRD 1.0 file that is read but not judged, `InvoiceSyntaxZUGFeRD1`.
+A UBL invoice is judged by the same EN 16931 rules, and by the XRechnung rules
+for an XRechnung, when its specification identifier is the plain EN 16931 one,
+that of Peppol BIS Billing 3.0 or that of XRechnung, which is the same URN for
+CII and UBL. Other identifiers are read but not judged, and `RulesChecked` is
+false. The CII-only syntax rules do not apply to UBL, and the UBL syntax rules
+(UBL-SR, UBL-CR and UBL-DT) and the Peppol BIS rules are not checked. A UBL
+invoice has no container flavor, so `Flavor` of the result is empty. ZUGFeRD
+and Factur-X require CII, so `ConvertInvoice` refuses a UBL invoice, which
+cannot be embedded in a PDF.
+
+`gopdfrab invoice verify` takes XML files as well as PDFs, told apart by their
+content, and prints the same lines for both. When it walks a directory, it
+takes the `.xml` files whose root element is an invoice's (CII, ZUGFeRD 1.0 or
+UBL) and leaves other XML alone, so that a `pom.xml` in the tree is not an
+error. A file named on the command line is judged whatever it is. The
+WebAssembly builds register `gopdfrabVerifyInvoiceXML(bytes)` for the same
+purpose.
+
+### Reading an invoice
+
+`RenderInvoiceHTML(data, lang)` renders the content as a self-contained HTML
+page for people: the parties, dates, lines, allowances and charges, VAT
+breakdown, totals, payment means and notes. `lang` is `"de"` or `"en"`, which
+also sets the number format. The page carries its own CSS and no script,
+font, image or link, and every value is escaped, so it is safe to show for an
+invoice from an unknown sender. It shows what the XML states and does not
+judge it. `ErrInvoiceLanguage` is returned for another language.
+
+```bash
+gopdfrab invoice show --lang en invoice.xml -o invoice.html   # or a PDF with an embedded invoice
+```
+
+`gopdfrab invoice show` takes a PDF or an XML file and writes the page to
+standard output or to the file named by `-o`. `--lang` chooses the language
+(default `de`). In the browser, `gopdfrabRenderInvoice(bytes, lang?)` does the
+same.
+
+### Exporting invoices
+
+The content of an invoice can be handed on to bookkeeping software.
+
+```go
+data, _ := gopdfrab.ReadInvoiceXML(xml)
+j, err := gopdfrab.InvoiceJSON(data) // one JSON document
+err = gopdfrab.WriteInvoiceCSV(os.Stdout, []*gopdfrab.InvoiceData{data}, gopdfrab.InvoiceCSVOptions{Lines: true})
+err = gopdfrab.WriteInvoiceDATEV(f, []*gopdfrab.InvoiceData{data}, gopdfrab.InvoiceDATEVOptions{
+    ConsultantNumber: 1001, ClientNumber: 20001,
+})
+if errors.Is(err, gopdfrab.ErrInvoiceBUKeyRequired) { /* give a BU key */ }
+```
+
+`InvoiceJSON` writes camelCase keys, with amounts as strings exactly as the
+XML has them, never as floats. `WriteInvoiceCSV` writes one row per invoice,
+or with `InvoiceCSVOptions.Lines` one row per invoice line, with semicolons
+and decimal commas so that German Excel opens it, and `Separator` and
+`DecimalPoint` change that. A text that starts with `=`, `+`, `-` or `@`, a tab
+or a carriage return is written with a leading apostrophe, because a
+spreadsheet would run it as a formula; amounts and dates are never changed.
+The export writes what the invoice states and does not judge it, so call
+`VerifyInvoiceXML` first. These functions are also in the `verify` package.
+
+`WriteInvoiceDATEV` writes invoices received as a DATEV Buchungsstapel (EXTF,
+format version 700, Windows-1252): a booking per VAT category and rate, from an
+expense account to the creditor's account. The accounts and the BU keys are
+defaults for SKR03 and a starting point only. **Confirm the accounts and the
+BU keys with the tax advisor, and test-import the first file into the DATEV
+software before relying on the layout**: it was written from the format
+description and has not been checked against the current DATEV specification.
+A rate without a BU key, and a reverse charge (AE) or intra-community (K)
+invoice without a key for its category, fail with `ErrInvoiceBUKeyRequired`
+instead of being guessed.
+
+```bash
+gopdfrab invoice export --format json invoice.pdf
+gopdfrab invoice export --format csv --lines -o lines.csv invoices/
+gopdfrab invoice export --format datev --consultant 1001 --client 20001 -o EXTF_invoices.csv invoices/
+```
+
+`invoice export` reads each argument as a PDF with an embedded invoice or as
+an XML file, and walks a directory for PDFs and invoice XML. A PDF found in a
+directory that carries no invoice is skipped with a note, but a file named on
+the command line that cannot be read stops the export, so that no invoice is
+left out of the books unnoticed. JSON of several invoices is an array.
+
+| Flag                   | Meaning                                                                   |
+| ---------------------- | ------------------------------------------------------------------------- |
+| `--format`             | `json`, `csv` or `datev` (required)                                       |
+| `-o`                   | output path (default: standard output)                                    |
+| `--lines`              | `csv`: one row per invoice line                                           |
+| `--decimal-point`      | `csv`: amounts with a point instead of a comma                            |
+| `--separator`          | `csv`: field separator (default `;`)                                      |
+| `--consultant`         | `datev`: the consultant number, Beraternummer (required)                  |
+| `--client`             | `datev`: the client number, Mandantennummer (required)                    |
+| `--fiscal-year-start`  | `datev`: first day of the fiscal year, `YYYY-MM-DD`                       |
+| `--creditor-account`   | `datev`: the creditor's account, Gegenkonto (default 70000)               |
+| `--expense-account`    | `datev`: the default expense account (default 4900)                       |
+| `--bu-key`             | `datev`: a BU key as `RATE=KEY` or `CATEGORY=KEY`, such as `19=9`; repeatable |
+
+In the browser, `gopdfrabExportInvoice(bytes, format)` returns the JSON or CSV
+text of a PDF's or an XML's invoice. DATEV is left to the Go API and the
+command line, because it needs the client's numbers and the tax advisor's
+accounts.
+
+### Building an invoice in Go
+
+An `InvoiceData` made in code can be written as CII XML. `NewInvoiceAmount` and
+`NewInvoiceDate` make amounts and dates, `CompleteInvoice` fills the amounts
+that follow from the others (line net amounts, totals and the VAT breakdown,
+with EN 16931's rounding), and `BuildInvoiceXML` writes the XML for one of the
+guidelines `InvoiceGuidelineEN16931`, `InvoiceGuidelineXRechnung`,
+`InvoiceGuidelineFacturXBasic` and `InvoiceGuidelineFacturXExtended`.
+
+```go
+amount := func(s string) gopdfrab.InvoiceAmount { a, _ := gopdfrab.NewInvoiceAmount(s); return a }
+inv := &gopdfrab.InvoiceData{
+    ID: "RE-2026-0001", TypeCode: "380", Currency: "EUR",
+    IssueDate: gopdfrab.NewInvoiceDate(time.Now()),
+    // seller, buyer, payment means ...
+    Lines: []gopdfrab.InvoiceLine{{ID: "1", Name: "Rabbit hutch", Quantity: amount("2"), Unit: "H87",
+        NetPrice: amount("50.00"), VATCategory: "S", VATRate: amount("19")}},
+}
+err := gopdfrab.CompleteInvoice(inv)
+xml, err := gopdfrab.BuildInvoiceXML(inv, gopdfrab.InvoiceGuidelineXRechnung)
+res, err := gopdfrab.VerifyInvoiceXML(xml)               // judge it before it goes out
+cr, err := gopdfrab.ConvertInvoiceBytes(pdf, gopdfrab.Invoice{XML: xml}) // or send the XML alone
+```
+
+The builder does not judge what it writes. A value that is present is never
+changed by `CompleteInvoice`, so an amount that is wrong stays wrong and
+`VerifyInvoiceXML` reports it. The VAT breakdown it makes has no exemption
+reason, which a category E, AE, K, G or O invoice needs to add. Only CII is
+written, and the builder is in the `gopdfrab` package only, not in `verify`.
+`ExampleBuildInvoiceXML` builds a small XRechnung, embeds it in a PDF and
+verifies it.
+
 ## Command-line tool
 
 ```bash
@@ -249,7 +414,7 @@ gopdfrab convert --profile pdfa2b in.pdf  # convert to PDF/A-2b
 gopdfrab convert --dpi 300 in.pdf         # set the resolution of the raster fallback
 ```
 
-The subcommands are `verify`, `convert`, `invoice`, `version` and `help`. The
+The subcommands are `verify`, `convert`, `invoice`, `version` and `help`. `invoice` has the subcommands `verify`, `extract`, `embed`, `show` and `export`, which the sections on electronic invoices describe. The
 exit code is `0` for a conformant file, `1` for a non-conformant file and `2`
 for an error. `verify` searches directories recursively and prints its results
 in a format that scripts can parse.
@@ -621,7 +786,10 @@ optional profile name and return a Promise. These are
 `gopdfrabVerifyInvoice(bytes)`, which judges a ZUGFeRD or Factur-X invoice
 and returns its embedded XML, and the full build registers
 `gopdfrabConvertInvoice(pdf, xml)`, which makes one from a PDF and a CII
-invoice. The doc comments in `wasm/main.go` and `wasm/internal/jsapi`
+invoice. Both builds also register `gopdfrabVerifyInvoiceXML(bytes)` for a
+standalone CII or UBL invoice, `gopdfrabRenderInvoice(bytes, lang?)` for its
+HTML view and `gopdfrabExportInvoice(bytes, format)` for its JSON or CSV
+export. The doc comments in `wasm/main.go` and `wasm/internal/jsapi`
 describe them in detail.
 
 The npm package in [`npm/`](npm/README.md) wraps both builds in a typed API
