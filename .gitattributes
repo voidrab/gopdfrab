@@ -26,3 +26,9 @@
 # The EN 16931 rule tests edit these fixtures by exact string replacement,
 # newlines included, so a CRLF checkout on Windows would make every edit miss.
 internal/einvoice/testdata/*.xml text eol=lf
+internal/einvoice/testdata/built/*.xml text eol=lf
+
+# Golden files compared byte for byte. The DATEV ones are Windows-1252 with
+# CRLF line ends, as DATEV wants them, so git must not touch any of these.
+internal/invoiceexport/testdata/* -text
+internal/invoicehtml/testdata/* text eol=lf
