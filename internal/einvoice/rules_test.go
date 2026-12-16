@@ -287,8 +287,8 @@ func TestRulesStandard(t *testing.T) {
 		}},
 		// An empty account breaks both BR-50 and BR-61; without the account
 		// neither applies.
-		{name: "BR-50 and BR-61", muts: []mut{one("<ram:IBANID>DE02120300000000202051</ram:IBANID>", "")}, want: []string{"BR-50", "BR-61"}},
-		{name: "BR-61 no account", muts: []mut{cut("<ram:PayeePartyCreditorFinancialAccount>", "</ram:PayeePartyCreditorFinancialAccount>")}},
+		{name: "BR-50 and BR-61", muts: []mut{one("<ram:IBANID>DE02120300000000202051</ram:IBANID>", "")}, want: []string{"BR-50", "BR-61", "CII-SR-470"}},
+		{name: "BR-61 no account", muts: []mut{cut("<ram:PayeePartyCreditorFinancialAccount>", "</ram:PayeePartyCreditorFinancialAccount>")}, want: []string{"CII-SR-470"}},
 		{name: "BR-CO-09", muts: []mut{one(sellerVA, `<ram:ID schemeID="VA">XX999999999</ram:ID>`)}, want: []string{"BR-CO-09"}},
 		{name: "BR-CO-09 Greece", muts: []mut{one(sellerVA, `<ram:ID schemeID="VA">EL999999999</ram:ID>`)}},
 		{name: "BR-CO-10", muts: []mut{one("<ram:LineTotalAmount>232.00</ram:LineTotalAmount>", "<ram:LineTotalAmount>233.00</ram:LineTotalAmount>")}, want: []string{"BR-CO-10", "BR-CO-13"}},
@@ -546,7 +546,7 @@ func TestRulesReverseCharge(t *testing.T) {
 		// Each category's taxable amount is its own.
 		{name: "BR-AE-08", muts: []mut{one("<ram:BasisAmount>820.00</ram:BasisAmount>", "<ram:BasisAmount>822.00</ram:BasisAmount>")}, want: []string{"BR-AE-08"}},
 		{name: "BR-E-08", muts: []mut{one("<ram:BasisAmount>100.00</ram:BasisAmount>", "<ram:BasisAmount>98.00</ram:BasisAmount>")}, want: []string{"BR-E-08"}},
-		{name: "BR-61 proprietary", muts: []mut{one("<ram:ProprietaryID>4711-0815</ram:ProprietaryID>", "")}, want: []string{"BR-50", "BR-61"}},
+		{name: "BR-61 proprietary", muts: []mut{one("<ram:ProprietaryID>4711-0815</ram:ProprietaryID>", "")}, want: []string{"BR-50", "BR-61", "CII-SR-470"}},
 		{name: "BR-CO-09 buyer", muts: []mut{one("ATU99999999", "U99999999")}, want: []string{"BR-CO-09"}},
 		{name: "BR-CO-09 tax representative", muts: []mut{one("</ram:BuyerTradeParty>", strings.Replace(taxRep, "NL999999999B01", "999999999B01", 1))}, want: []string{"BR-CO-09"}},
 	})

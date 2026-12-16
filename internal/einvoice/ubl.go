@@ -28,6 +28,7 @@ var ublNote = regexp.MustCompile(`^#[A-Za-z0-9]+#`)
 func readUBL(root *node) *Content {
 	c := &Content{root: root, Syntax: UBL}
 
+	c.Process = root.str("ProfileID")
 	c.Guideline = root.str("CustomizationID")
 	c.ID = root.str("ID")
 	c.TypeCode = firstOf(root.str("InvoiceTypeCode"), root.str("CreditNoteTypeCode"))

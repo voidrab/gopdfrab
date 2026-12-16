@@ -32,6 +32,7 @@ type (
 	//
 	//	Syntax                    InvoiceSyntaxCII, InvoiceSyntaxUBL or
 	//	                          InvoiceSyntaxZUGFeRD1
+	//	Process                   BT-23 business process type
 	//	Guideline                 BT-24 specification identifier
 	//	ID, TypeCode              BT-1 invoice number, BT-3 type (UNTDID 1001)
 	//	IssueDate                 BT-2

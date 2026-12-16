@@ -440,17 +440,15 @@ func (j *judge) xrCVD() {
 	}
 }
 
-// syntaxRules judges the five rules of the CEN schematron's CII syntax
-// pattern that XRechnung raises from warnings to errors: one payment terms
-// element (CII-SR-452) with one description (CII-SR-453), one tax per line
-// (CII-SR-454), and a contact point that is a person or a department, not
-// both (CII-SR-465, CII-SR-466). Outside XRechnung they are warnings.
+// syntaxRules judges, for an invoice outside the CII binding (such as
+// Factur-X EXTENDED, see bindsCII), the five rules of the CEN schematron's
+// CII syntax pattern that XRechnung raises from warnings to errors, as
+// warnings: one payment terms element (CII-SR-452) with one description
+// (CII-SR-453), one tax per line (CII-SR-454), and a contact point that is
+// a person or a department, not both (CII-SR-465, CII-SR-466).
 func (j *judge) syntaxRules() {
 	c := j.c
-	sev := Warning
-	if j.xr != notXR {
-		sev = Fatal
-	}
+	const sev = Warning
 	if n := len(c.Terms); n > 1 {
 		j.add("CII-SR-452", sev, "the invoice has %d SpecifiedTradePaymentTerms, not one", n)
 	}

@@ -31,6 +31,7 @@ const (
 type Content struct {
 	Syntax Syntax
 
+	Process   string // BT-23 business process type
 	Guideline string // BT-24 specification identifier
 
 	ID            string   // BT-1 invoice number
@@ -326,6 +327,7 @@ func Read(data []byte) (*Content, error) {
 		c.Syntax = ZUGFeRD1
 	}
 
+	c.Process = root.str("ExchangedDocumentContext", "BusinessProcessSpecifiedDocumentContextParameter", "ID")
 	c.Guideline = root.str("ExchangedDocumentContext", "GuidelineSpecifiedDocumentContextParameter", "ID")
 
 	h := root.get("ExchangedDocument")

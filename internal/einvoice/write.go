@@ -44,6 +44,12 @@ func NewDate(t time.Time) Date {
 	return Date{Text: day.Format("20060102"), Format: "102", Time: day, Set: true}
 }
 
+// ProcessPeppolBilling is the business process (BT-23) of Peppol BIS
+// Billing 3.0, which XRechnung recommends: WriteCII writes it for an
+// XRechnung whose Content names none, as KoSIT's validator requires one
+// (PEPPOL-EN16931-R001).
+const ProcessPeppolBilling = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"
+
 // WriteCII serializes c as a UN/CEFACT Cross Industry Invoice D16B
 // (rsm:CrossIndustryInvoice): UTF-8, indented by two spaces, elements in the
 // order the CII schema requires, so the same Content always gives the same
@@ -54,10 +60,11 @@ func NewDate(t time.Time) Date {
 // Empty optional elements are left out. Amounts are written from their Text
 // exactly as it stands, dates from their Text in their format ("102" when
 // it has none). A Content read by Read and written by WriteCII reads back
-// equal, except for what Content does not hold: the business process
-// (BT-23), the bytes of attached documents (Document.Attachments is not
-// written, and Document.Names is written as one name equal to the ID), and
-// elements outside EN 16931 (EXTENDED's).
+// equal, except for what Content does not hold: the bytes of attached
+// documents (Document.Attachments is not written, and Document.Names is
+// written as one name equal to the ID), and elements outside EN 16931
+// (EXTENDED's). The business process (BT-23) is c.Process, and for an
+// XRechnung without one ProcessPeppolBilling.
 //
 // A party's IDs are written as ID for the first len(LocalIDs) and as
 // GlobalID, with GlobalSchemes, for the rest. WriteCII reports a Content of
@@ -81,7 +88,16 @@ func WriteCII(c *Content, guideline string) ([]byte, error) {
 		"xmlns:rsm", "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100",
 		"xmlns:ram", "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100",
 		"xmlns:udt", "urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100")
+	process := c.Process
+	if process == "" && xrechnungMode(guideline) != notXR {
+		process = ProcessPeppolBilling
+	}
 	w.group("rsm:ExchangedDocumentContext", func() {
+		if process != "" {
+			w.group("ram:BusinessProcessSpecifiedDocumentContextParameter", func() {
+				w.elem("ram:ID", process)
+			})
+		}
 		w.group("ram:GuidelineSpecifiedDocumentContextParameter", func() {
 			w.elem("ram:ID", guideline)
 		})

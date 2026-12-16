@@ -40,8 +40,23 @@ Everything under `internal/` may change in any release.
   are read and judged by the same rules as CII when the specification
   identifier is EN 16931's, Peppol's or XRechnung's. `InvoiceSyntaxUBL` names
   the syntax. A UBL invoice cannot be embedded in a PDF, because ZUGFeRD and
-  Factur-X require CII. The UBL syntax rules and the Peppol BIS rules are not
-  checked.
+  Factur-X require CII.
+- The syntax binding rules of EN 16931 from CEN's validation artefacts
+  1.3.17: the CII-SR and CII-DT rules for a Cross Industry Invoice and the
+  UBL-SR, UBL-CR and UBL-DT rules for UBL, with the severities of KoSIT's
+  validator configuration for an XRechnung. A Factur-X EXTENDED invoice keeps
+  the five CII-SR rules it was judged by before. The message of a syntax rule
+  names the element it is about.
+- The Peppol BIS Billing 3.0 rules that KoSIT merges into its XRechnung
+  Schematron: PEPPOL-EN16931-R001, R005, R008, R010, R020, R040 to R044,
+  R046, R053 to R055, R061, R101, R110, R111, R120, R121 and R130, with
+  KoSIT's changes, for every XRechnung in CII or UBL. An XRechnung now needs
+  the business process (BT-23) and the electronic addresses of seller and
+  buyer, and has no empty elements.
+- `InvoiceData.Process` holds the business process (BT-23).
+  `BuildInvoiceXML` writes it, and for an XRechnung without one it writes
+  Peppol's `urn:fdc:peppol.eu:2017:poacc:billing:01:1.0`, as KoSIT's
+  validator requires one.
 - `RenderInvoiceHTML` renders an invoice as a self-contained HTML page in
   German or English, with no script and every value escaped.
 - Invoice export. `InvoiceJSON`, `WriteInvoiceCSV` and `WriteInvoiceDATEV`
