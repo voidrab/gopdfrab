@@ -20,6 +20,8 @@ Everything under `internal/` may change in any release.
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-16
+
 ### Added
 
 - The GitHub Action gains a `mode` input. With `mode: invoice` it runs
