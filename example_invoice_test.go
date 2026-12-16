@@ -38,6 +38,7 @@ func ExampleBuildInvoiceXML() {
 		Buyer: gopdfrab.InvoiceParty{
 			Name:    "Stadt Musterhausen",
 			Address: gopdfrab.InvoiceAddress{Line1: "Rathausplatz 1", PostCode: "12345", City: "Musterhausen", Country: "DE"},
+			Email:   "rechnung@musterhausen.example", EmailScheme: "EM",
 		},
 		Payments: []gopdfrab.InvoicePaymentMeans{{TypeCode: "58", IBAN: "DE02120300000000202051"}},
 		Lines: []gopdfrab.InvoiceLine{{

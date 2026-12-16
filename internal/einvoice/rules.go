@@ -46,11 +46,15 @@ type Finding struct {
 const RuleSyntax = "syntax"
 
 // Rules judges c against the EN 16931 business rules and code lists, as
-// the CEN schematron for its syntax states them, and, for CII, against five
-// of its syntax rules that XRechnung makes errors (CII-SR-452 to 466; the
-// UBL-SR, UBL-CR and UBL-DT rules of the UBL schematron are not judged).
+// the CEN schematron for its syntax states them, and against the syntax
+// binding rules of that schematron (syntax.go): CII-SR and CII-DT for CII,
+// UBL-SR, UBL-CR and UBL-DT for UBL. An invoice that only claims
+// conformance to an extension of EN 16931 (#conformant#, such as Factur-X
+// EXTENDED) may use elements the CII binding forbids; of its rules only the
+// five that XRechnung makes errors (CII-SR-452 to 466) are judged for it.
 // When the specification identifier (BT-24) names XRechnung it also judges
-// the rules of KoSIT's XRechnung schematron (xrechnung.go). It returns nil
+// the rules of KoSIT's XRechnung schematron (xrechnung.go) and the Peppol
+// BIS Billing rules KoSIT merges into it (peppol.go). It returns nil
 // when c.Syntax is ZUGFeRD1, to which EN 16931 does not apply, and when c
 // keeps every rule. Findings come fatal first, then by rule in natural
 // order (BR-2 before BR-10).
@@ -95,12 +99,18 @@ func Rules(c *Content) []Finding {
 	j.decimals()
 	if c.Syntax == UBL {
 		j.ublCodeLists()
+		j.ublSyntax()
 	} else {
 		j.codeLists()
-		j.syntaxRules()
+		if bindsCII(c.Guideline, j.xr) {
+			j.ciiSyntax()
+		} else {
+			j.syntaxRules()
+		}
 	}
 	if j.xr != notXR {
 		j.xrechnung()
+		j.peppol()
 	}
 	sort.SliceStable(j.out, func(a, b int) bool {
 		x, y := j.out[a], j.out[b]

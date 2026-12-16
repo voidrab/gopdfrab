@@ -195,29 +195,43 @@ of EN 16931, with the result in `res.Rules`. The rules cover the required
 terms (BR-01 to BR-65 where the CII binding has them), the calculation of the
 totals (BR-CO), the number of decimals (BR-DEC), the VAT categories S, Z, E,
 AE, K, G, O, L and M, and the code lists (BR-CL), whose values are those of
-CEN's validation artefacts 1.3.17. A few syntax rules of the CII binding that
-concern the business content are checked too, namely CII-SR-452, 453, 454,
-465 and 466. Each finding is an `InvoiceIssue` whose `Code` is the rule
+CEN's validation artefacts 1.3.17. The syntax binding rules of the same
+release are checked too: the CII-SR and CII-DT rules for CII, and the UBL-SR,
+UBL-CR and UBL-DT rules for UBL. They say which elements and attributes of the
+syntax an invoice may use and how often; most of them are warnings, such as
+an element EN 16931 has no use for. Each finding is an `InvoiceIssue` whose `Code` is the rule
 identifier, such as `BR-CO-15`, and a rule whose flag is fatal is an
 `InvoiceError` that makes `Valid` false. The checks follow the semantics of
 the CEN Schematron, including its tolerance of one unit when the VAT amount of
-a category is compared with its taxable amount times the rate, and they are
-written in Go without Java or Schematron.
+a category is compared with its taxable amount times the rate, and the rule
+of a Schematron pattern that an element is judged only by the first rule
+whose context it matches. They are written in Go without Java or Schematron,
+and the message of a syntax rule names the element it is about.
 
 When the guideline identifies an XRechnung, the rules of the German CIUS from
 KoSIT's XRechnung Schematron 2.6.0 apply as well: the BR-DE rules, such as
 the Leitweg-ID, the seller contact and the Skonto syntax, and the BR-TMP
 rules. The extension guideline adds the BR-DEX rules, and the CVD guideline
-for clean vehicles adds the BR-DE-CVD rules. The severities are those of
-KoSIT's validator configuration, so for an XRechnung an unknown unit code is a
-warning while the five CII-SR rules above are errors.
+for clean vehicles adds the BR-DE-CVD rules. KoSIT also merges 21 rules of
+Peppol BIS Billing 3.0 into its Schematron, and they apply to every
+XRechnung, CII and UBL alike: the business process (BT-23) and the electronic
+addresses of seller and buyer (BT-34, BT-49) are required, no element may be
+empty, allowances and charges state their percentage and base amount
+together, line periods lie within the invoice period, and the line net
+amount follows from quantity and price (PEPPOL-EN16931-R001, R005, R008, R010,
+R020, R040 to R044, R046, R053 to R055, R061, R101, R110, R111, R120, R121 and
+R130, with KoSIT's changes to them). The severities are those of KoSIT's
+validator configuration, so for an XRechnung an unknown unit code is a
+warning while CII-SR-452, 453, 454, 465 and 466 are errors, and R120 is a
+warning.
 
 EN 16931 applies to the BASIC, EN 16931, EXTENDED and XRECHNUNG profiles of
 ZUGFeRD 2 and Factur-X, and `res.RulesChecked` reports whether the rules were
-applied. MINIMUM and BASIC WL invoices and ZUGFeRD 1.0 are not checked. The
-other syntax rules of the CII binding (CII-SR and CII-DT) are not checked, and
-neither are the Peppol BIS rules that KoSIT's own validator adds to an
-XRechnung. BR-CO-05 to BR-CO-08 cannot fail in CII and BR-CO-25 is not part of
+applied. MINIMUM and BASIC WL invoices and ZUGFeRD 1.0 are not checked. An
+EXTENDED invoice may use elements that the CII binding of EN 16931 forbids,
+so of the CII syntax rules only CII-SR-452, 453, 454, 465 and 466 are
+checked for it, as warnings. The XML Schema of the syntax is not checked.
+BR-CO-05 to BR-CO-08 cannot fail in CII and BR-CO-25 is not part of
 the CEN Schematron for CII, so neither is checked. Where an invoice repeats a
 term that EN 16931 allows once, such as the contact of a party, only the first
 one is judged.
@@ -273,8 +287,10 @@ A UBL invoice is judged by the same EN 16931 rules, and by the XRechnung rules
 for an XRechnung, when its specification identifier is the plain EN 16931 one,
 that of Peppol BIS Billing 3.0 or that of XRechnung, which is the same URN for
 CII and UBL. Other identifiers are read but not judged, and `RulesChecked` is
-false. The CII-only syntax rules do not apply to UBL, and the UBL syntax rules
-(UBL-SR, UBL-CR and UBL-DT) and the Peppol BIS rules are not checked. A UBL
+false. A UBL invoice is judged by the UBL syntax rules (UBL-SR, UBL-CR and
+UBL-DT) instead of the CII ones; the Peppol BIS rules apply to it when it is
+an XRechnung, as KoSIT's validator applies them, and not to other Peppol BIS
+invoices. A UBL
 invoice has no container flavor, so `Flavor` of the result is empty. ZUGFeRD
 and Factur-X require CII, so `ConvertInvoice` refuses a UBL invoice, which
 cannot be embedded in a PDF.

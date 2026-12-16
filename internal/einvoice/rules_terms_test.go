@@ -50,12 +50,12 @@ func TestRulesTerms(t *testing.T) {
 		{name: "BR-51 last digits", muts: en(one(creditAccount, creditAccount+"<ram:ApplicableTradeSettlementFinancialCard><ram:ID>1111</ram:ID></ram:ApplicableTradeSettlementFinancialCard>"))},
 		{name: "BR-52", muts: en(one("<ram:IssuerAssignedID>DELIVERY-NOTE-117</ram:IssuerAssignedID>", "")), want: []string{"BR-52"}},
 		{name: "BR-52 line", muts: en(one("<ram:IssuerAssignedID>HUTCH-7</ram:IssuerAssignedID>", "")), want: []string{"BR-52"}},
-		{name: "BR-54", muts: en(one("<ram:Value>Natural</ram:Value>", "")), want: []string{"BR-54"}},
+		{name: "BR-54", muts: en(one("<ram:Value>Natural</ram:Value>", "")), want: []string{"BR-54", "CII-SR-072"}},
 		{name: "BR-55", muts: en(one("<ram:SpecifiedTradePaymentTerms>", "<ram:InvoiceReferencedDocument><ram:IssuerAssignedID>HOP-2026-100</ram:IssuerAssignedID></ram:InvoiceReferencedDocument><ram:InvoiceReferencedDocument/><ram:SpecifiedTradePaymentTerms>")), want: []string{"BR-55"}},
 		{name: "BR-57", muts: en(nth(3, "<ram:CountryID>DE</ram:CountryID>", "")), want: []string{"BR-57"}},
 		{name: "BR-62", muts: en(one(sellerURI, "<ram:URIID>invoices@hopper.example</ram:URIID>")), want: []string{"BR-62"}},
 		{name: "BR-63", muts: en(one(`<ram:URIID schemeID="0204">`, "<ram:URIID>")), want: []string{"BR-63"}},
-		{name: "BR-64", muts: en(one(productGlobalID, "<ram:GlobalID>4000001000005</ram:GlobalID>")), want: []string{"BR-64"}},
+		{name: "BR-64", muts: en(one(productGlobalID, "<ram:GlobalID>4000001000005</ram:GlobalID>")), want: []string{"BR-64", "CII-SR-046"}},
 		{name: "BR-65", muts: en(one(classCode, "<ram:ClassCode>44111515</ram:ClassCode>")), want: []string{"BR-65"}},
 		{name: "BR-CO-03", muts: en(one(vatBreakdownXR, vatBreakdownXR[:len(vatBreakdownXR)-len("\n      </ram:ApplicableTradeTax>")]+
 			"<ram:TaxPointDate><udt:DateString format=\"102\">20261205</udt:DateString></ram:TaxPointDate><ram:DueDateTypeCode>5</ram:DueDateTypeCode></ram:ApplicableTradeTax>")), want: []string{"BR-CO-03"}},
@@ -96,9 +96,10 @@ func TestCodeLists(t *testing.T) {
 		{name: "BR-CL-25", muts: en(one(sellerURI, `<ram:URIID schemeID="XR01">invoices@hopper.example</ram:URIID>`)), want: []string{"BR-CL-25"}},
 		{name: "BR-CL-26", muts: en(one(shipToName, `<ram:GlobalID schemeID="9999">1</ram:GlobalID>`+shipToName)), want: []string{"BR-CL-26"}},
 		// A GlobalID below a product or deliver to party other than the
-		// two the rules name is judged by none of them.
+		// two the rules name is judged by none of the business rules; the
+		// CII binding warns of a line's deliver to party.
 		{name: "GlobalID elsewhere", muts: en(one("<ram:BilledQuantity unitCode=\"HUR\">1</ram:BilledQuantity>", "<ram:BilledQuantity unitCode=\"HUR\">1</ram:BilledQuantity>"+
-			`<ram:ShipToTradeParty><ram:GlobalID schemeID="9999">1</ram:GlobalID></ram:ShipToTradeParty>`))},
+			`<ram:ShipToTradeParty><ram:GlobalID schemeID="9999">1</ram:GlobalID></ram:ShipToTradeParty>`)), want: []string{"CII-SR-164"}, warning: true},
 		{name: "ReasonCode elsewhere", muts: en(one(noteSubject, noteSubject+"<ram:ReasonCode>QQ</ram:ReasonCode>"))},
 	})
 	runCases(t, standard, []ruleCase{
