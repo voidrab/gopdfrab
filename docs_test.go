@@ -278,19 +278,45 @@ func exportedFuncs(t *testing.T, dir string) []string {
 	return out
 }
 
-// TestREADMENamesPublicAPI fails when a package-level exported function is not
-// named in README.md. The godoc is the reference, but the README is where a
-// reader starts, so a function missing from it is a function they never meet.
-func TestREADMENamesPublicAPI(t *testing.T) {
-	readme, err := os.ReadFile("README.md")
-	if err != nil {
-		t.Fatalf("read README.md: %v", err)
+// userDocFiles are the README and the guides it links to. The README gives the
+// overview and the guides in docs/ hold the detail, so the checks below look at
+// them together.
+var userDocFiles = []string{
+	"README.md",
+	"docs/e-invoicing.md",
+	"docs/cli.md",
+	"docs/library.md",
+	"docs/profiles.md",
+	"docs/wasm-npm-ci.md",
+	"docs/performance.md",
+}
+
+// userDocs returns the text of userDocFiles, joined.
+func userDocs(t *testing.T) []byte {
+	t.Helper()
+	var out []byte
+	for _, name := range userDocFiles {
+		b, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		out = append(out, b...)
+		out = append(out, '\n')
 	}
+	return out
+}
+
+// TestREADMENamesPublicAPI fails when a package-level exported function is not
+// named in the README or its guides. The godoc is the reference, but the docs
+// are where a reader starts, so a function missing from them is a function
+// they never meet.
+func TestREADMENamesPublicAPI(t *testing.T) {
+	readme := userDocs(t)
 	words := docWords(string(readme))
 	for _, dir := range []string{".", "verify"} {
 		for _, name := range exportedFuncs(t, dir) {
 			if !words[name] {
-				t.Errorf("README.md does not name %s (%s)", name, dir)
+				t.Errorf("README.md and docs/ do not name %s (%s)", name, dir)
 			}
 		}
 	}
@@ -343,10 +369,7 @@ func cliFlags(t *testing.T) []string {
 // TestREADMEDocumentsCLIFlags fails when a registered CLI flag is not spelled
 // out in README.md.
 func TestREADMEDocumentsCLIFlags(t *testing.T) {
-	readme, err := os.ReadFile("README.md")
-	if err != nil {
-		t.Fatalf("read README.md: %v", err)
-	}
+	readme := userDocs(t)
 	flags := cliFlags(t)
 	if len(flags) == 0 {
 		t.Fatal("no CLI flags found; the parse is broken, not the README")
@@ -354,7 +377,7 @@ func TestREADMEDocumentsCLIFlags(t *testing.T) {
 	for _, name := range flags {
 		if !strings.Contains(string(readme), "`--"+name+"`") &&
 			!strings.Contains(string(readme), "`-"+name+"`") {
-			t.Errorf("README.md does not document the %s flag", name)
+			t.Errorf("README.md and docs/ do not document the %s flag", name)
 		}
 	}
 }
@@ -363,10 +386,7 @@ func TestREADMEDocumentsCLIFlags(t *testing.T) {
 // quotes drift from the registry. The registry totals include the PDF/A-1a
 // group, which the README table leaves out.
 func TestREADMEStatesCheckCounts(t *testing.T) {
-	readme, err := os.ReadFile("README.md")
-	if err != nil {
-		t.Fatalf("read README.md: %v", err)
-	}
+	readme := userDocs(t)
 	groups := reflect.ValueOf(Checks).NumField()
 	documented := strings.Count(string(readme), "| `Checks.")
 	all := len(AllChecks())
@@ -376,7 +396,7 @@ func TestREADMEStatesCheckCounts(t *testing.T) {
 		strconv.Itoa(all-groupSize(t, "LogicalStructure")) + " over the ten above",
 	} {
 		if !strings.Contains(string(readme), want) {
-			t.Errorf("README.md does not state %q", want)
+			t.Errorf("docs/profiles.md does not state %q", want)
 		}
 	}
 	if documented != groups-1 {
