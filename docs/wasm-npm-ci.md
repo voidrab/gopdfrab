@@ -1,0 +1,53 @@
+# WebAssembly, npm and CI
+
+[← README](../README.md)
+
+
+The `wasm/` directory contains two `syscall/js` builds that run in a browser.
+
+```bash
+# verify only: about 6.2 MB
+GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o gopdfrab-verify.wasm ./wasm/verify
+# verify and convert: about 15.1 MB
+GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o gopdfrab.wasm ./wasm
+```
+
+Each build registers global functions that accept a `Uint8Array` and an
+optional profile name and return a Promise. These are
+`gopdfrabVerify(bytes, profile?)` and, in the full build only,
+`gopdfrabConvert(bytes, profile?)`. Both builds also register
+`gopdfrabVerifyInvoice(bytes)`, which judges a ZUGFeRD or Factur-X invoice
+and returns its embedded XML, and the full build registers
+`gopdfrabConvertInvoice(pdf, xml)`, which makes one from a PDF and a CII
+invoice. Both builds also register `gopdfrabVerifyInvoiceXML(bytes)` for a
+standalone CII or UBL invoice, `gopdfrabRenderInvoice(bytes, lang?)` for its
+HTML view and `gopdfrabExportInvoice(bytes, format)` for its JSON or CSV
+export. The doc comments in `wasm/main.go` and `wasm/internal/jsapi`
+describe them in detail.
+
+The npm package in [`npm/`](../npm/README.md) wraps both builds in a typed API
+for browsers and Node.js and loads each build when it is first used. The
+package is not yet published to the npm registry and is built with
+`npm run build` in that directory.
+
+```js
+import { verify, convert } from "gopdfrab";
+
+const result = await verify(pdfBytes, "pdfa2b");
+```
+
+The [PDF/A check action](../action/README.md) verifies PDF files in GitHub
+Actions workflows, adds an annotation for each file that fails and writes a
+job summary. With `mode: invoice` it checks ZUGFeRD and Factur-X e-invoices
+instead.
+
+```yaml
+- uses: voidrab/pdfa-action@v1
+  with:
+    paths: docs/
+    profile: pdfa2b
+```
+
+Other CI systems can use the container image with
+`docker run --rm -v "$PWD:/work" ghcr.io/voidrab/gopdfrab verify /work`.
+
