@@ -25,6 +25,7 @@ export const {
   convert,
   verifyInvoice,
   verifyInvoiceXML,
+  extractInvoice,
   convertInvoice,
   renderInvoice,
   exportInvoice,

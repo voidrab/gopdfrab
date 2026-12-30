@@ -20,14 +20,16 @@ optional profile name and return a Promise. These are
 and returns its embedded XML, and the full build registers
 `gopdfrabConvertInvoice(pdf, xml)`, which makes one from a PDF and a CII
 invoice. Both builds also register `gopdfrabVerifyInvoiceXML(bytes)` for a
-standalone CII or UBL invoice, `gopdfrabRenderInvoice(bytes, lang?)` for its
+standalone CII or UBL invoice, `gopdfrabExtractInvoice(bytes)` for the embedded
+file, `gopdfrabRenderInvoice(bytes, lang?)` for its
 HTML view and `gopdfrabExportInvoice(bytes, format)` for its JSON or CSV
 export. The doc comments in `wasm/main.go` and `wasm/internal/jsapi`
 describe them in detail.
 
 The npm package in [`npm/`](../npm/README.md) wraps both builds in a typed API
 for browsers and Node.js and loads each build when it is first used. It covers
-PDF/A verification and conversion and the invoice functions.
+PDF/A verification and conversion and the invoice functions, and has a
+`gopdfrab` command for use with `npx`.
 
 ```bash
 npm install gopdfrab

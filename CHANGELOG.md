@@ -26,8 +26,11 @@ Everything under `internal/` may change in any release.
   PDFs against a PDF/A profile, and `gopdfrab-invoice` checks staged
   e-invoices.
 - The npm package verifies, creates, renders and exports e-invoices:
-  `verifyInvoice`, `verifyInvoiceXML`, `convertInvoice`, `renderInvoice` and
-  `exportInvoice`.
+  `verifyInvoice`, `verifyInvoiceXML`, `convertInvoice`, `extractInvoice`,
+  `renderInvoice` and `exportInvoice`. `npx gopdfrab invoice` has `verify`,
+  `extract`, `embed`, `show` and `export`.
+- The WebAssembly builds register `gopdfrabExtractInvoice(bytes)`, which returns
+  the embedded invoice file as it is.
 - The npm package accepts the `pdfa3b` profile, in the API and in the
   `gopdfrab` command.
 

@@ -3,7 +3,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
@@ -12,6 +14,7 @@ import {
   convert,
   verifyInvoice,
   verifyInvoiceXML,
+  extractInvoice,
   convertInvoice,
   renderInvoice,
   exportInvoice,
@@ -95,6 +98,16 @@ test("makes an invoice from a PDF and XML, and reads it back", async () => {
   assert.match(page.html, /INV-2026-0001/);
 });
 
+test("extracts the embedded file byte for byte", async () => {
+  // A byte order mark does not survive as text.
+  const xml = Buffer.concat([Buffer.from("\ufeff"), await readFile(XML)]);
+  const { output } = await convertInvoice(await readFile(PASS), xml);
+  const invoice = await extractInvoice(output);
+  assert.equal(invoice.fileName, "factur-x.xml");
+  assert.ok(xml.equals(invoice.data));
+  assert.equal(await extractInvoice(await readFile(PASS)), null);
+});
+
 test("reports a PDF without an invoice as not valid", async () => {
   const result = await verifyInvoice(await readFile(PASS));
   assert.equal(result.valid, false);
@@ -151,5 +164,82 @@ test("the command line verifies and sets the exit code", async () => {
     assert.equal(err.code, 1);
     assert.match(err.stdout, /^FAIL /m);
     return true;
+  });
+});
+
+// Runs the command line and resolves to its exit code and output.
+async function cli(...args) {
+  try {
+    return { code: 0, ...(await run("node", [bin, ...args])) };
+  } catch (err) {
+    return { code: err.code, stdout: err.stdout, stderr: err.stderr };
+  }
+}
+
+test("the invoice commands", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "gopdfrab-"));
+  t.after(() => rm(dir, { recursive: true }));
+  const plain = fileURLToPath(PASS);
+  const xml = fileURLToPath(XML);
+  const pdf = join(dir, "invoice.pdf");
+  const broken = join(dir, "broken.xml");
+  await writeFile(broken, (await readFile(XML, "utf8")).replace(/(<ram:GrandTotalAmount>)[^<]*/, "$1999.99"));
+
+  const embed = await cli("invoice", "embed", plain, xml, pdf);
+  assert.equal(embed.code, 0, embed.stderr);
+  assert.match(embed.stdout, /result: conformant/);
+
+  await t.test("verify", async () => {
+    const ok = await cli("invoice", "verify", pdf, xml);
+    assert.equal(ok.code, 0, ok.stdout);
+    assert.equal(ok.stdout.match(/^PASS /gm).length, 2);
+    assert.match(ok.stdout, /id="INV-2026-0001"/);
+
+    const bad = await cli("invoice", "verify", broken, plain);
+    assert.equal(bad.code, 1);
+    assert.match(bad.stdout, /error +BR-CO-15 /);
+    assert.match(bad.stdout, /error +no-invoice /);
+
+    const missing = await cli("invoice", "verify", "--json", xml, join(dir, "missing.pdf"));
+    assert.equal(missing.code, 2);
+    const rows = JSON.parse(missing.stdout);
+    assert.equal(rows[0].valid, true);
+    assert.match(rows[1].error, /ENOENT/);
+  });
+
+  await t.test("extract", async () => {
+    const extract = await cli("invoice", "extract", pdf);
+    assert.equal(extract.code, 0, extract.stderr);
+    assert.deepEqual(await readFile(join(dir, "factur-x.xml")), await readFile(XML));
+    assert.equal((await cli("invoice", "extract", "-o", "-", pdf)).stdout, await readFile(XML, "utf8"));
+    assert.equal((await cli("invoice", "extract", plain)).code, 1);
+  });
+
+  await t.test("show", async () => {
+    const out = join(dir, "invoice.html");
+    assert.equal((await cli("invoice", "show", "--lang", "en", "-o", out, pdf)).code, 0);
+    assert.match(await readFile(out, "utf8"), /<html lang="en"/);
+    assert.match((await cli("invoice", "show", xml)).stdout, /<html lang="de"/);
+    assert.equal((await cli("invoice", "show", plain)).code, 1);
+    assert.equal((await cli("invoice", "show", "--lang", "fr", xml)).code, 2);
+  });
+
+  await t.test("export", async () => {
+    const csv = await cli("invoice", "export", "--format", "csv", pdf, xml);
+    assert.equal(csv.code, 0, csv.stderr);
+    assert.equal(csv.stdout.trim().split("\n").length, 3); // one header, two invoices
+    const one = await cli("invoice", "export", "--format", "json", xml);
+    assert.equal(Array.isArray(JSON.parse(one.stdout)), false);
+    const two = await cli("invoice", "export", "--format", "json", pdf, xml);
+    assert.equal(JSON.parse(two.stdout).length, 2);
+    assert.equal((await cli("invoice", "export", "--format", "csv", xml, plain)).code, 2);
+    assert.equal((await cli("invoice", "export", xml)).code, 2);
+  });
+
+  await t.test("wrong usage", async () => {
+    assert.equal((await cli("invoice")).code, 2);
+    assert.equal((await cli("invoice", "toString")).code, 2);
+    assert.equal((await cli("invoice", "verify", "--lang", "en", xml)).code, 2);
+    assert.equal((await cli("invoice", "--help")).code, 0);
   });
 });

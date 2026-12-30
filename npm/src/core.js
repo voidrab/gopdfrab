@@ -88,6 +88,12 @@ export function createApi(loadBytes, loadGo) {
       return call("gopdfrabVerifyInvoiceXML", bytes);
     },
 
+    async extractInvoice(pdf) {
+      const bytes = toBytes(pdf);
+      await startVerify();
+      return call("gopdfrabExtractInvoice", bytes);
+    },
+
     async convertInvoice(pdf, xml) {
       const pdfBytes = toBytes(pdf);
       const xmlBytes = toBytes(xml, true);

@@ -25,6 +25,7 @@ func main() {
 	js.Global().Set("gopdfrabVerifyInvoice", js.FuncOf(jsapi.VerifyInvoiceWith(gopdfrab.VerifyInvoiceBytes)))
 	js.Global().Set("gopdfrabConvertInvoice", js.FuncOf(jsConvertInvoice))
 	js.Global().Set("gopdfrabVerifyInvoiceXML", js.FuncOf(jsapi.VerifyInvoiceXML))
+	js.Global().Set("gopdfrabExtractInvoice", js.FuncOf(jsapi.ExtractInvoice))
 	js.Global().Set("gopdfrabRenderInvoice", js.FuncOf(jsapi.RenderInvoice))
 	js.Global().Set("gopdfrabExportInvoice", js.FuncOf(jsapi.ExportInvoice))
 

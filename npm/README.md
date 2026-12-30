@@ -50,7 +50,9 @@ const result = await convert(pdfBytes, "pdfa2b");
 ## E-invoices
 
 ```js
-import { verifyInvoice, verifyInvoiceXML, convertInvoice, renderInvoice, exportInvoice } from "gopdfrab";
+import {
+  verifyInvoice, verifyInvoiceXML, convertInvoice, extractInvoice, renderInvoice, exportInvoice,
+} from "gopdfrab";
 
 // A ZUGFeRD or Factur-X PDF: PDF/A-3b, the embedding and the EN 16931 rules.
 const verdict = await verifyInvoice(pdfBytes);
@@ -63,6 +65,10 @@ const { valid, rules } = await verifyInvoiceXML(xml);
 
 // Embed CII XML in a PDF. output is a PDF/A-3b invoice.
 const { output } = await convertInvoice(pdfBytes, xml);
+
+// The embedded XML, byte for byte, or null if the PDF carries none.
+const invoice = await extractInvoice(output);
+console.log(invoice.fileName, invoice.data); // "factur-x.xml", Uint8Array
 
 // A PDF invoice or XML, as a web page ("de" or "en") or as data ("json" or "csv").
 const { html } = await renderInvoice(output, "en");
@@ -105,12 +111,17 @@ run it in a Web Worker to keep a page responsive with large files.
 npx gopdfrab verify report.pdf invoice.pdf
 npx gopdfrab verify --profile pdfa2b --json report.pdf
 npx gopdfrab convert -o report.pdfa.pdf report.pdf
+
+npx gopdfrab invoice verify invoice.pdf xrechnung.xml
+npx gopdfrab invoice embed in.pdf invoice.xml out.pdf   # make a PDF/A-3b invoice
+npx gopdfrab invoice extract -o invoice.xml in.pdf
+npx gopdfrab invoice show --lang en -o invoice.html in.pdf
+npx gopdfrab invoice export --format csv -o invoices.csv a.pdf b.xml
 ```
 
 Exit codes: `0` conformant, `1` non-conformant, `2` error. The native CLI is
-faster, walks directories, and also has commands for
-[e-invoices](https://gopdfrab.voidrab.com/zugferd), which `npx gopdfrab` does
-not:
+faster, walks directories, opens files with a password, and exports invoices for
+DATEV:
 `go install github.com/voidrab/gopdfrab/cmd/gopdfrab@latest`, or a binary from
 the [releases](https://github.com/voidrab/gopdfrab/releases).
 

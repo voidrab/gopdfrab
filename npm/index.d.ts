@@ -85,8 +85,13 @@ export interface InvoiceInfo {
   guideline: string;
   id: string;
   typeCode: string;
-  /** The embedded XML. */
+  /** The embedded XML as text. See extractInvoice for the file as it is. */
   xml: string;
+}
+
+export interface ExtractedInvoice extends InvoiceInfo {
+  /** The embedded file, byte for byte. */
+  data: Uint8Array;
 }
 
 /** The verdict on a PDF as a ZUGFeRD or Factur-X invoice. */
@@ -169,6 +174,12 @@ export function verifyInvoice(pdf: PdfBytes): Promise<InvoiceResult>;
  * invoice.
  */
 export function verifyInvoiceXML(xml: XmlInput): Promise<InvoiceXMLResult>;
+
+/**
+ * Reads the invoice a PDF carries, without verifying it. Resolves to null when
+ * there is none.
+ */
+export function extractInvoice(pdf: PdfBytes): Promise<ExtractedInvoice | null>;
 
 /**
  * Makes a ZUGFeRD or Factur-X invoice, a PDF/A-3b file with the XML embedded,
