@@ -30,6 +30,7 @@ Everything under `internal/` may change in any release.
 
 ### Changed
 
+- Updated `klauspost/compress` to 1.20.2; the minimum Go version is now 1.25.
 - The npm package is published through npm's trusted publishing instead of an
   access token. 1.11.0 is the first version on the npm registry.
 

@@ -88,7 +88,7 @@ jobs:
     - name: Set up Go
       uses: actions/setup-go@v4
       with:
-        go-version: '1.24.x'
+        go-version: '1.25.x'
     - name: Build
       run: go build -v ./...
     - name: Test
@@ -176,7 +176,7 @@ jobs:
       with:
         # Fuzz on 1.27: 1.26 fails a healthy run at the end of -fuzztime with
         # "context deadline exceeded" (golang/go#75804, a shutdown race in the
-        # fuzz coordinator; the fix was not backported). The module's 1.24
+        # fuzz coordinator; the fix was not backported). The module's 1.25
         # floor is unaffected -- the floor job still builds and tests it.
         go-version: '1.27.1'
     - name: Fuzz smoke
@@ -198,7 +198,7 @@ jobs:
       with:
         # Fuzz on 1.27: 1.26 fails a healthy run at the end of -fuzztime with
         # "context deadline exceeded" (golang/go#75804, a shutdown race in the
-        # fuzz coordinator; the fix was not backported). The module's 1.24
+        # fuzz coordinator; the fix was not backported). The module's 1.25
         # floor is unaffected -- the floor job still builds and tests it.
         go-version: '1.27.1'
     - name: Fuzz (extended)

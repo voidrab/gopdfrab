@@ -249,16 +249,15 @@ func TestGoDirectivesAgree(t *testing.T) {
 	}
 }
 
-// exportedFuncs returns the package-level exported function names declared in
-// the non-test sources of the package in dir.
-func exportedFuncs(t *testing.T, dir string) []string {
+// parseSources parses the non-test Go files in dir.
+func parseSources(t *testing.T, dir string) []*ast.File {
 	t.Helper()
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatalf("reading package directory: %v", err)
 	}
 	fset := token.NewFileSet()
-	var out []string
+	var out []*ast.File
 	for _, e := range entries {
 		name := e.Name()
 		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
@@ -268,6 +267,17 @@ func exportedFuncs(t *testing.T, dir string) []string {
 		if err != nil {
 			t.Fatalf("parsing %s: %v", name, err)
 		}
+		out = append(out, f)
+	}
+	return out
+}
+
+// exportedFuncs returns the package-level exported function names declared in
+// the non-test sources of the package in dir.
+func exportedFuncs(t *testing.T, dir string) []string {
+	t.Helper()
+	var out []string
+	for _, f := range parseSources(t, dir) {
 		for _, decl := range f.Decls {
 			fd, ok := decl.(*ast.FuncDecl)
 			if ok && fd.Recv == nil && fd.Name.IsExported() {
@@ -326,42 +336,32 @@ func TestREADMENamesPublicAPI(t *testing.T) {
 // literal each fs.String/fs.Bool/fs.Int call names it with.
 func cliFlags(t *testing.T) []string {
 	t.Helper()
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, "cmd/gopdfrab", nil, 0)
-	if err != nil {
-		t.Fatalf("parsing cmd/gopdfrab: %v", err)
-	}
 	seen := make(map[string]bool)
 	var out []string
-	for _, pkg := range pkgs {
-		for name, file := range pkg.Files {
-			if strings.HasSuffix(name, "_test.go") {
-				continue
-			}
-			ast.Inspect(file, func(n ast.Node) bool {
-				call, ok := n.(*ast.CallExpr)
-				if !ok || len(call.Args) == 0 {
-					return true
-				}
-				sel, ok := call.Fun.(*ast.SelectorExpr)
-				if !ok {
-					return true
-				}
-				switch sel.Sel.Name {
-				case "String", "Bool", "Int":
-				default:
-					return true
-				}
-				// Both subcommands register some of the same flags.
-				if lit, ok := call.Args[0].(*ast.BasicLit); ok && lit.Kind == token.STRING {
-					if v, err := strconv.Unquote(lit.Value); err == nil && !seen[v] {
-						seen[v] = true
-						out = append(out, v)
-					}
-				}
+	for _, file := range parseSources(t, "cmd/gopdfrab") {
+		ast.Inspect(file, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok || len(call.Args) == 0 {
 				return true
-			})
-		}
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			switch sel.Sel.Name {
+			case "String", "Bool", "Int":
+			default:
+				return true
+			}
+			// Both subcommands register some of the same flags.
+			if lit, ok := call.Args[0].(*ast.BasicLit); ok && lit.Kind == token.STRING {
+				if v, err := strconv.Unquote(lit.Value); err == nil && !seen[v] {
+					seen[v] = true
+					out = append(out, v)
+				}
+			}
+			return true
+		})
 	}
 	return out
 }
