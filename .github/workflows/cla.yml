@@ -4,6 +4,10 @@
 # needs to store signatures and set the check. That is only safe because this
 # job never checks out or executes the pull request's code -- do not add a
 # checkout step here.
+#
+# GitHub blocks pull_request_target in public repositories by default. The
+# Actions policy "Allow the CLA check" (Settings > Actions > Policies) allows
+# this workflow's two events. Add any new event there too.
 
 name: CLA
 
@@ -29,7 +33,7 @@ jobs:
         (github.event.comment.body == 'recheck'
         || github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA')
         || github.event_name == 'pull_request_target'
-      uses: contributor-assistant/github-action@v2.6.1
+      uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
