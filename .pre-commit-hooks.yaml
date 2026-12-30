@@ -1,0 +1,16 @@
+# Hooks for https://pre-commit.com. docs/wasm-npm-ci.md shows how to use them.
+# pre-commit builds the CLI from source and passes it the staged files.
+
+- id: gopdfrab-verify
+  name: PDF/A check (gopdfrab)
+  description: Verify staged PDF files against a PDF/A profile. Set args to choose it, such as [--profile, pdfa2b]; the default is pdfa1b.
+  entry: gopdfrab verify
+  language: golang
+  types: [pdf]
+
+- id: gopdfrab-invoice
+  name: E-invoice check (gopdfrab)
+  description: Verify staged ZUGFeRD, Factur-X, XRechnung and UBL invoices against EN 16931. Set files to the directory that holds them, because every PDF and XML file it is given is judged as an invoice.
+  entry: gopdfrab invoice verify
+  language: golang
+  types_or: [pdf, xml]

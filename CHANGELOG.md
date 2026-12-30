@@ -20,9 +20,25 @@ Everything under `internal/` may change in any release.
 
 ## [Unreleased]
 
+### Added
+
+- [pre-commit](https://pre-commit.com) hooks: `gopdfrab-verify` checks staged
+  PDFs against a PDF/A profile, and `gopdfrab-invoice` checks staged
+  e-invoices.
+- The npm package verifies, creates, renders and exports e-invoices:
+  `verifyInvoice`, `verifyInvoiceXML`, `convertInvoice`, `extractInvoice`,
+  `renderInvoice` and `exportInvoice`. `npx gopdfrab invoice` has `verify`,
+  `extract`, `embed`, `show` and `export`.
+- The WebAssembly builds register `gopdfrabExtractInvoice(bytes)`, which returns
+  the embedded invoice file as it is.
+- The npm package accepts the `pdfa3b` profile, in the API and in the
+  `gopdfrab` command.
+
 ### Changed
 
 - Updated `klauspost/compress` to 1.20.2; the minimum Go version is now 1.25.
+- The npm package is published through npm's trusted publishing instead of an
+  access token. 1.11.0 is the first version on the npm registry.
 
 ## [1.11.0] - 2026-12-16
 

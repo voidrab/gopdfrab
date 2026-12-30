@@ -71,7 +71,7 @@ homebrew_casks:
       token: '{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}'
     skip_upload: '{{ if eq (envOrDefault "HOMEBREW_TAP_GITHUB_TOKEN" "") "" }}true{{ end }}'
     homepage: https://gopdfrab.voidrab.com
-    description: Verify and convert PDF/A documents (PDF/A-1b, PDF/A-2b)
+    description: Check, fix and create PDF/A files and e-invoices (ZUGFeRD, Factur-X, XRechnung)
     license: AGPL-3.0-only
     commit_author:
       name: gopdfrab-release-bot
@@ -100,11 +100,67 @@ scoops:
       token: '{{ .Env.SCOOP_BUCKET_GITHUB_TOKEN }}'
     skip_upload: '{{ if eq (envOrDefault "SCOOP_BUCKET_GITHUB_TOKEN" "") "" }}true{{ end }}'
     homepage: https://gopdfrab.voidrab.com
-    description: Verify and convert PDF/A documents (PDF/A-1b, PDF/A-2b)
+    description: Check, fix and create PDF/A files and e-invoices (ZUGFeRD, Factur-X, XRechnung)
     license: AGPL-3.0-only
     commit_author:
       name: gopdfrab-release-bot
       email: noreply@voidrab.com
+
+# winget (Windows). Pushes the manifest to a fork of microsoft/winget-pkgs and
+# opens a pull request there, which Microsoft reviews. Without the token the
+# manifest is built but not pushed.
+winget:
+  - name: gopdfrab
+    ids: [gopdfrab]
+    publisher: voidrab
+    publisher_url: https://voidrab.com
+    publisher_support_url: https://github.com/voidrab/gopdfrab/issues
+    package_identifier: voidrab.gopdfrab
+    homepage: https://gopdfrab.voidrab.com
+    short_description: Check, fix and create PDF/A files and e-invoices (ZUGFeRD, Factur-X, XRechnung)
+    license: AGPL-3.0-only
+    license_url: https://github.com/voidrab/gopdfrab/blob/main/LICENSE
+    release_notes_url: https://github.com/voidrab/gopdfrab/releases/tag/{{ .Tag }}
+    tags: [pdf, pdfa, validator, converter, zugferd, factur-x, xrechnung, e-invoicing, cli]
+    skip_upload: '{{ if or .Prerelease (eq (envOrDefault "WINGET_GITHUB_TOKEN" "") "") }}true{{ end }}'
+    commit_author:
+      name: gopdfrab-release-bot
+      email: noreply@voidrab.com
+    repository:
+      owner: voidrab
+      name: winget-pkgs
+      branch: gopdfrab-{{ .Version }}
+      token: '{{ .Env.WINGET_GITHUB_TOKEN }}'
+      pull_request:
+        enabled: true
+        base:
+          owner: microsoft
+          name: winget-pkgs
+          branch: master
+
+# Arch Linux: gopdfrab-bin in the AUR, installed from the release archives.
+# Without the key the PKGBUILD is built but not pushed.
+aurs:
+  - name: gopdfrab-bin
+    ids: [gopdfrab]
+    homepage: https://gopdfrab.voidrab.com
+    description: Check, fix and create PDF/A files and e-invoices (ZUGFeRD, Factur-X, XRechnung)
+    license: AGPL-3.0-only
+    maintainers:
+      - voidrab <contact@voidrab.com>
+    provides: [gopdfrab]
+    conflicts: [gopdfrab]
+    private_key: '{{ .Env.AUR_SSH_KEY }}'
+    git_url: ssh://aur@aur.archlinux.org/gopdfrab-bin.git
+    skip_upload: '{{ if or .Prerelease (eq (envOrDefault "AUR_SSH_KEY" "") "") }}true{{ end }}'
+    commit_author:
+      name: gopdfrab-release-bot
+      email: noreply@voidrab.com
+    package: |-
+      install -Dm755 "./gopdfrab" "${pkgdir}/usr/bin/gopdfrab"
+      install -Dm644 "./LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+      install -Dm644 "./NOTICE" "${pkgdir}/usr/share/licenses/${pkgname}/NOTICE"
+      install -Dm644 "./README.md" "${pkgdir}/usr/share/doc/${pkgname}/README.md"
 
 # Container image on GitHub Container Registry, built from the release
 # binaries. GITHUB_TOKEN is enough to push it.
@@ -123,7 +179,7 @@ dockers_v2:
       - linux/arm64
     labels:
       org.opencontainers.image.title: gopdfrab
-      org.opencontainers.image.description: Verify and convert PDF/A documents
+      org.opencontainers.image.description: Check, fix and create PDF/A files and e-invoices (ZUGFeRD, Factur-X, XRechnung)
       org.opencontainers.image.source: https://github.com/voidrab/gopdfrab
       org.opencontainers.image.url: https://gopdfrab.voidrab.com
       org.opencontainers.image.version: "{{ .Version }}"

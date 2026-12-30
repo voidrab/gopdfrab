@@ -1,6 +1,6 @@
 # Publishes a release when a version tag is pushed: the CLI archives, the
-# Homebrew cask, the Scoop manifest and the container image (GoReleaser), the
-# npm package, and a copy of the GitHub Action for the Marketplace. Then it
+# Homebrew cask, the Scoop and winget manifests, the AUR package and the
+# container image (GoReleaser), the npm package, and a copy of the GitHub Action for the Marketplace. Then it
 # tells the website about the release, which rebuilds its browser validator
 # and drafts a post in a pull request there.
 #
@@ -58,6 +58,8 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
         SCOOP_BUCKET_GITHUB_TOKEN: ${{ secrets.SCOOP_BUCKET_GITHUB_TOKEN }}
+        WINGET_GITHUB_TOKEN: ${{ secrets.WINGET_GITHUB_TOKEN }}
+        AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
 
   npm:
     runs-on: ubuntu-latest
@@ -66,9 +68,7 @@ jobs:
     needs: goreleaser
     permissions:
       contents: read
-      id-token: write   # npm provenance
-    env:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      id-token: write   # npm trusted publishing and provenance
     defaults:
       run:
         working-directory: npm
@@ -83,7 +83,7 @@ jobs:
     - name: Set up Node.js
       uses: actions/setup-node@v6
       with:
-        node-version: '22'
+        node-version: '24'  # trusted publishing needs npm 11.5.1 or later
         registry-url: 'https://registry.npmjs.org'
 
     - name: Build
@@ -95,10 +95,10 @@ jobs:
     - name: Set the version from the tag
       run: npm version --no-git-tag-version "${GITHUB_REF_NAME#v}"
 
+    # No token: npm trusts this workflow file in this repository, which is set
+    # up on npmjs.com (RELEASING.md). Renaming the file breaks that.
     - name: Publish
-      if: env.NPM_TOKEN != ''
-      env:
-        NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      if: github.repository == 'voidrab/gopdfrab'
       run: |
         # A re-run of the workflow must not fail on a version that is
         # already up; npm refuses to publish the same version twice.
@@ -115,8 +115,8 @@ jobs:
         esac
 
     - name: Skip publishing
-      if: env.NPM_TOKEN == ''
-      run: echo "::notice title=npm::NPM_TOKEN is not set; the package was built and tested but not published."
+      if: github.repository != 'voidrab/gopdfrab'
+      run: echo "::notice title=npm::Not voidrab/gopdfrab; the package was built and tested but not published."
 
   action:
     # Copies action/ to voidrab/pdfa-action, the repository the Marketplace

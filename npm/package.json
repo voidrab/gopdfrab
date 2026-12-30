@@ -1,8 +1,8 @@
 {
   "name": "gopdfrab",
   "version": "0.0.0-dev",
-  "description": "Verify and convert PDF/A documents (PDF/A-1b, PDF/A-2b) in the browser and Node.js. WebAssembly build of the gopdfrab Go library.",
-  "keywords": ["pdf", "pdf/a", "pdfa", "pdf-a", "validator", "verapdf", "archiving", "wasm", "webassembly", "zugferd", "factur-x"],
+  "description": "Verify and convert PDF/A documents, and verify and create ZUGFeRD, Factur-X and XRechnung e-invoices, in the browser and Node.js. WebAssembly build of the gopdfrab Go library.",
+  "keywords": ["pdf", "pdf/a", "pdfa", "pdf-a", "validator", "verapdf", "archiving", "wasm", "webassembly", "zugferd", "factur-x", "xrechnung", "en16931", "e-invoice"],
   "homepage": "https://gopdfrab.voidrab.com",
   "repository": {
     "type": "git",

@@ -7,16 +7,15 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { verify, convert, profiles } from "../src/node.js";
+import { runInvoice } from "./invoice.js";
+import { EXIT_VALID, EXIT_INVALID, EXIT_ERROR, reportConversion } from "./common.js";
 
 const usage = `usage:
   gopdfrab verify [--profile P] [--json] file.pdf...
   gopdfrab convert [--profile P] [-o out.pdf] file.pdf
+  gopdfrab invoice <verify|extract|embed|show|export>   ZUGFeRD, Factur-X and XRechnung
 
 profiles: ${profiles.join(", ")} (default pdfa1b)`;
-
-const EXIT_VALID = 0;
-const EXIT_INVALID = 1;
-const EXIT_ERROR = 2;
 
 async function main(argv) {
   const [command, ...rest] = argv;
@@ -24,6 +23,7 @@ async function main(argv) {
     console.log(usage);
     return command ? EXIT_VALID : EXIT_ERROR;
   }
+  if (command === "invoice") return runInvoice(rest);
   if (command !== "verify" && command !== "convert") {
     console.error(`gopdfrab: unknown command ${JSON.stringify(command)}\n\n${usage}`);
     return EXIT_ERROR;
@@ -107,22 +107,7 @@ async function runConvert(paths, { profile, output, json }) {
   try {
     const result = await convert(await readFile(input), profile);
     await writeFile(out, result.output);
-    if (json) {
-      const { output: _bytes, ...rest } = result;
-      console.log(JSON.stringify({ profile, input, output: out, ...rest }, null, 2));
-    } else {
-      console.log(`profile: ${profile}\ninput: ${input}\noutput: ${out}\niterations: ${result.iterations}`);
-      if (result.rasterizedPages.length) console.log(`rasterized pages: ${result.rasterizedPages.join(", ")}`);
-      if (result.valid) {
-        console.log("result: conformant");
-      } else {
-        console.log(`result: ${result.residual.length} residual issues`);
-        for (const issue of result.residual) {
-          console.log(`  ${issue.clause}/${issue.subclause}  ${JSON.stringify(issue.messages.join("; ") || issue.description)}`);
-        }
-      }
-    }
-    return result.valid ? EXIT_VALID : EXIT_INVALID;
+    return reportConversion(result, { profile, input, output: out, json });
   } catch (err) {
     console.error(`gopdfrab: ${err.message}`);
     return EXIT_ERROR;

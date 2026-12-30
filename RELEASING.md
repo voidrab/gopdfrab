@@ -9,7 +9,9 @@ which publishes every channel at once:
 | `ghcr.io/voidrab/gopdfrab` container image (linux/amd64, linux/arm64) | GoReleaser | always |
 | Homebrew cask in `voidrab/homebrew-tap` | GoReleaser | `HOMEBREW_TAP_GITHUB_TOKEN` is set |
 | Scoop manifest in `voidrab/scoop-bucket` | GoReleaser | `SCOOP_BUCKET_GITHUB_TOKEN` is set |
-| `gopdfrab` on npm (`npm/`) | `npm run build` | `NPM_TOKEN` is set, and GoReleaser succeeded |
+| winget manifest, as a pull request to `microsoft/winget-pkgs` | GoReleaser | `WINGET_GITHUB_TOKEN` is set, and the tag is not a pre-release |
+| `gopdfrab-bin` in the AUR | GoReleaser | `AUR_SSH_KEY` is set, and the tag is not a pre-release |
+| `gopdfrab` on npm (`npm/`) | `npm run build` | GoReleaser succeeded, in `voidrab/gopdfrab` only |
 | GitHub Action copied to `voidrab/pdfa-action`, tagged `vX.Y.Z` and `vX` | the `action` job | `ACTION_REPO_TOKEN` is set, and the tag is not a pre-release |
 | Website: browser validator rebuilt, release post drafted, in a pull request on `SudoStar/gopdfrab-landing` | that repository's `release-post.yml`, started by the `site` job | `LANDING_DISPATCH_TOKEN` is set, and the tag is not a pre-release |
 
@@ -80,12 +82,31 @@ secrets as `HOMEBREW_TAP_GITHUB_TOKEN`. Users then run
 secret `SCOOP_BUCKET_GITHUB_TOKEN`. One token with access to both
 repositories can serve as both secrets.
 
-**npm.** Create an npm account (with two-factor authentication) that will
-own the `gopdfrab` package, create a granular access token that can publish
-packages, and store it as `NPM_TOKEN`. Publishing uses `--provenance`, so the
-npm page links each version to the workflow run that built it. Once the first
-version is published, you can switch to npm's trusted publishing for this
-workflow and delete the token.
+**winget.** Fork `microsoft/winget-pkgs` to `voidrab/winget-pkgs`. Create a
+classic personal access token with the `public_repo` scope and store it as
+`WINGET_GITHUB_TOKEN`. A fine-grained token does not work here, because it
+cannot open a pull request in a repository its owner has no access to. The
+first pull request asks its author to sign Microsoft's contributor licence
+agreement, and each one is merged by Microsoft's reviewers, so a new version
+appears some time after the release. Users then run
+`winget install voidrab.gopdfrab`.
+
+**AUR.** Create an account on [aur.archlinux.org](https://aur.archlinux.org)
+and add the public half of a new SSH key made without a passphrase
+(`ssh-keygen -t ed25519 -N "" -f aur_gopdfrab`). Store the private half as
+`AUR_SSH_KEY`. The first push creates the `gopdfrab-bin` package. Users then
+run, for example, `yay -S gopdfrab-bin`.
+
+**npm.** The workflow publishes without a token, through npm's
+[trusted publishing](https://docs.npmjs.com/trusted-publishers/). On
+npmjs.com, open the settings of the `gopdfrab` package and add a trusted
+publisher: GitHub Actions, organisation `voidrab`, repository `gopdfrab`,
+workflow filename `release.yml`, no environment, with `npm publish` allowed.
+Do this shortly before a release, because npm drops a publisher that has not
+been used within 48 hours. npm checks the values only when the workflow
+publishes. If that fails, correct them and re-run the `npm` job. Publishing uses
+`--provenance`, so the npm page links each version to the workflow run that
+built it.
 
 **Marketplace action.** The Marketplace lists only an action whose metadata
 is at the root of its repository, in a repository without workflow files. So
@@ -112,8 +133,3 @@ token with *Contents: read and write* on `SudoStar/gopdfrab-landing` only
 (GitHub requires that permission for a repository dispatch) and store it as
 `LANDING_DISPATCH_TOKEN`. The pull request it opens is the place to review the
 drafted post; merging it to `main` deploys the site.
-
-## Not automated yet
-
-winget and the AUR are not wired up. GoReleaser has `winget` and `aurs`
-sections for them when they are wanted.

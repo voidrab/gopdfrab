@@ -3,6 +3,7 @@
 package jsapi
 
 import (
+	"errors"
 	"fmt"
 	"syscall/js"
 
@@ -105,6 +106,40 @@ func InvoiceVerdict(res verify.InvoiceResult) map[string]any {
 		out["visible"] = map[string]any{"hasText": v.HasText, "fields": fields}
 	}
 	return out
+}
+
+// ExtractInvoice implements:
+//
+//	gopdfrabExtractInvoice(bytes: Uint8Array) → Promise<
+//	  { ...InvoiceInfo, data: Uint8Array } | null
+//	>
+//
+// It reads the invoice a PDF carries without judging it, and resolves to null
+// when there is none. data is the embedded file as it is, where InvoiceInfo's
+// xml is text: a string loses a byte order mark and any encoding but UTF-8.
+func ExtractInvoice(_ js.Value, args []js.Value) any {
+	return NewPromise(func() (any, error) {
+		if len(args) < 1 {
+			return nil, fmt.Errorf("gopdfrabExtractInvoice: expected 1 argument")
+		}
+		doc, err := verify.OpenBytes(CopyBytes(args[0]))
+		if err != nil {
+			return nil, fmt.Errorf("extract invoice: %w", err)
+		}
+		defer doc.Close()
+		inv, err := doc.Invoice()
+		if errors.Is(err, verify.ErrNoInvoice) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("extract invoice: %w", err)
+		}
+		data := js.Global().Get("Uint8Array").New(len(inv.XML))
+		js.CopyBytesToJS(data, inv.XML)
+		out := InvoiceInfo(inv)
+		out["data"] = data
+		return out, nil
+	})
 }
 
 // InvoiceInfo converts the invoice a document carries to:

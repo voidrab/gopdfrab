@@ -3,13 +3,16 @@
 // functions it registers. The two entry points (browser.js, node.js) only
 // supply the bytes of the modules.
 //
-// Each module is a Go program. When it starts, it registers gopdfrabVerify
-// (and the full module also gopdfrabConvert) on the global object, then calls
+// Each module is a Go program. When it starts, it registers gopdfrabVerify and
+// the invoice functions (the full module also gopdfrabConvert and
+// gopdfrabConvertInvoice) on the global object, then calls
 // postMessage({ type: "ready", module }) to say so. That message is meant for
 // a worker host; here postMessage is replaced for the moment of start-up to
 // catch it, and put back after.
 
-const PROFILES = ["pdfa1b", "legacy1b", "pdfa2b", "pdf"];
+const PROFILES = ["pdfa1b", "legacy1b", "pdfa2b", "pdfa3b", "pdf"];
+const LANGS = ["de", "en"];
+const EXPORT_FORMATS = ["json", "csv"];
 
 /**
  * Makes the public API around a function that returns the bytes of a module.
@@ -32,9 +35,15 @@ export function createApi(loadBytes, loadGo) {
     return started.get(name);
   }
 
-  async function call(fn, pdf, profile) {
+  // Starts the module that verifies. The full module does so too; it is used
+  // once it is asked for, so that the smaller one never replaces its functions.
+  function startVerify() {
+    return start(started.has("convert") ? "convert" : "verify");
+  }
+
+  async function call(fn, ...args) {
     try {
-      return await globalThis[fn](toBytes(pdf), profile);
+      return await globalThis[fn](...args);
     } catch (err) {
       // The Go side rejects with a plain string.
       throw err instanceof Error ? err : new Error(String(err));
@@ -49,20 +58,61 @@ export function createApi(loadBytes, loadGo) {
      * the download and start-up.
      */
     preload(which = "verify") {
-      return start(which === "convert" ? "convert" : "verify");
+      return which === "convert" ? start("convert") : startVerify();
     },
 
     async verify(pdf, profile = "pdfa1b") {
-      checkProfile(profile);
-      // The full module verifies too; use it when it is already running.
-      await (started.has("convert") ? start("convert") : start("verify"));
-      return call("gopdfrabVerify", pdf, profile);
+      checkOneOf("profile", profile, PROFILES);
+      const bytes = toBytes(pdf);
+      await startVerify();
+      return call("gopdfrabVerify", bytes, profile);
     },
 
     async convert(pdf, profile = "pdfa1b") {
-      checkProfile(profile);
+      checkOneOf("profile", profile, PROFILES);
+      const bytes = toBytes(pdf);
       await start("convert");
-      return call("gopdfrabConvert", pdf, profile);
+      return call("gopdfrabConvert", bytes, profile);
+    },
+
+    async verifyInvoice(pdf) {
+      const bytes = toBytes(pdf);
+      // Only the full module compares the XML with the text of the PDF.
+      await start("convert");
+      return call("gopdfrabVerifyInvoice", bytes);
+    },
+
+    async verifyInvoiceXML(xml) {
+      const bytes = toBytes(xml, true);
+      await startVerify();
+      return call("gopdfrabVerifyInvoiceXML", bytes);
+    },
+
+    async extractInvoice(pdf) {
+      const bytes = toBytes(pdf);
+      await startVerify();
+      return call("gopdfrabExtractInvoice", bytes);
+    },
+
+    async convertInvoice(pdf, xml) {
+      const pdfBytes = toBytes(pdf);
+      const xmlBytes = toBytes(xml, true);
+      await start("convert");
+      return call("gopdfrabConvertInvoice", pdfBytes, xmlBytes);
+    },
+
+    async renderInvoice(invoice, lang = "de") {
+      checkOneOf("language", lang, LANGS);
+      const bytes = toBytes(invoice, true);
+      await startVerify();
+      return call("gopdfrabRenderInvoice", bytes, lang);
+    },
+
+    async exportInvoice(invoice, format = "json") {
+      checkOneOf("format", format, EXPORT_FORMATS);
+      const bytes = toBytes(invoice, true);
+      await startVerify();
+      return call("gopdfrabExportInvoice", bytes, format);
     },
   };
 }
@@ -94,17 +144,20 @@ async function boot(name, loadBytes, loadGo) {
   }
 }
 
-function checkProfile(profile) {
-  if (!PROFILES.includes(profile)) {
-    throw new TypeError(`gopdfrab: unknown profile ${JSON.stringify(profile)} (want ${PROFILES.join(", ")})`);
+function checkOneOf(what, value, allowed) {
+  if (!allowed.includes(value)) {
+    throw new TypeError(`gopdfrab: unknown ${what} ${JSON.stringify(value)} (want ${allowed.join(", ")})`);
   }
 }
 
-function toBytes(pdf) {
-  if (pdf instanceof Uint8Array) return pdf;
-  if (pdf instanceof ArrayBuffer) return new Uint8Array(pdf);
-  if (ArrayBuffer.isView(pdf)) return new Uint8Array(pdf.buffer, pdf.byteOffset, pdf.byteLength);
-  throw new TypeError("gopdfrab: the PDF must be a Uint8Array, an ArrayBuffer or a typed array view");
+// Returns data as a Uint8Array. Only XML may be a string.
+function toBytes(data, allowString = false) {
+  if (data instanceof Uint8Array) return data;
+  if (data instanceof ArrayBuffer) return new Uint8Array(data);
+  if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  if (allowString && typeof data === "string") return new TextEncoder().encode(data);
+  const want = "a Uint8Array, an ArrayBuffer or a typed array view";
+  throw new TypeError(`gopdfrab: the input must be ${want}${allowString ? ", or a string of XML" : ""}`);
 }
 
 /**

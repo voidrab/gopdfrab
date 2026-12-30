@@ -20,20 +20,26 @@ optional profile name and return a Promise. These are
 and returns its embedded XML, and the full build registers
 `gopdfrabConvertInvoice(pdf, xml)`, which makes one from a PDF and a CII
 invoice. Both builds also register `gopdfrabVerifyInvoiceXML(bytes)` for a
-standalone CII or UBL invoice, `gopdfrabRenderInvoice(bytes, lang?)` for its
+standalone CII or UBL invoice, `gopdfrabExtractInvoice(bytes)` for the embedded
+file, `gopdfrabRenderInvoice(bytes, lang?)` for its
 HTML view and `gopdfrabExportInvoice(bytes, format)` for its JSON or CSV
 export. The doc comments in `wasm/main.go` and `wasm/internal/jsapi`
 describe them in detail.
 
 The npm package in [`npm/`](../npm/README.md) wraps both builds in a typed API
-for browsers and Node.js and loads each build when it is first used. The
-package is not yet published to the npm registry and is built with
-`npm run build` in that directory.
+for browsers and Node.js and loads each build when it is first used. It covers
+PDF/A verification and conversion and the invoice functions, and has a
+`gopdfrab` command for use with `npx`.
+
+```bash
+npm install gopdfrab
+```
 
 ```js
-import { verify, convert } from "gopdfrab";
+import { verify, verifyInvoice } from "gopdfrab";
 
 const result = await verify(pdfBytes, "pdfa2b");
+const invoice = await verifyInvoice(invoiceBytes);
 ```
 
 The [PDF/A check action](../action/README.md) verifies PDF files in GitHub
@@ -47,6 +53,23 @@ instead.
     paths: docs/
     profile: pdfa2b
 ```
+
+To check files before they are committed, add the
+[pre-commit](https://pre-commit.com) hooks to `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/voidrab/gopdfrab
+    rev: v1.12.0
+    hooks:
+      - id: gopdfrab-verify            # PDF/A; the default profile is pdfa1b
+        args: [--profile, pdfa2b]
+      - id: gopdfrab-invoice           # ZUGFeRD, Factur-X, XRechnung and UBL
+        files: ^invoices/
+```
+
+`gopdfrab-invoice` judges every PDF and XML file it is given as an invoice, so
+limit it with `files`.
 
 Other CI systems can use the container image with
 `docker run --rm -v "$PWD:/work" ghcr.io/voidrab/gopdfrab verify /work`.
