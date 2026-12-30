@@ -1,7 +1,7 @@
 {
   "name": "gopdfrab",
   "version": "0.0.0-dev",
-  "description": "Verify and convert PDF/A documents (PDF/A-1b, PDF/A-2b) in the browser and Node.js. WebAssembly build of the gopdfrab Go library.",
+  "description": "Verify and convert PDF/A documents (PDF/A-1b, PDF/A-2b, PDF/A-3b) in the browser and Node.js. WebAssembly build of the gopdfrab Go library.",
   "keywords": ["pdf", "pdf/a", "pdfa", "pdf-a", "validator", "verapdf", "archiving", "wasm", "webassembly", "zugferd", "factur-x"],
   "homepage": "https://gopdfrab.voidrab.com",
   "repository": {

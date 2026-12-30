@@ -16,7 +16,7 @@ const bin = fileURLToPath(new URL("../bin/gopdfrab.js", import.meta.url));
 const run = promisify(execFile);
 
 test("lists the profiles", () => {
-  assert.deepEqual(profiles, ["pdfa1b", "legacy1b", "pdfa2b", "pdf"]);
+  assert.deepEqual(profiles, ["pdfa1b", "legacy1b", "pdfa2b", "pdfa3b", "pdf"]);
 });
 
 test("verifies a conformant file", async () => {
@@ -34,6 +34,14 @@ test("reports the issues of a non-conformant file", async () => {
   assert.equal(typeof issue.clause, "string");
   assert.equal(typeof issue.group, "string");
   assert.ok(Array.isArray(issue.messages));
+});
+
+test("converts to PDF/A-3b and verifies the result", async () => {
+  const { output, valid } = await convert(await readFile(FAIL), "pdfa3b");
+  assert.equal(valid, true);
+  const again = await verify(output, "pdfa3b");
+  assert.equal(again.valid, true);
+  assert.equal(again.profile, "A-3b");
 });
 
 test("rejects garbage with an Error", async () => {

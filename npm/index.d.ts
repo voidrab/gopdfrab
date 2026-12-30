@@ -1,5 +1,5 @@
 /** A ready-made conformance profile, as the CLI's --profile flag takes it. */
-export type Profile = "pdfa1b" | "legacy1b" | "pdfa2b" | "pdf";
+export type Profile = "pdfa1b" | "legacy1b" | "pdfa2b" | "pdfa3b" | "pdf";
 
 /** The ready-made profiles, in the order the CLI lists them. */
 export const profiles: readonly Profile[];

@@ -26,9 +26,12 @@ export. The doc comments in `wasm/main.go` and `wasm/internal/jsapi`
 describe them in detail.
 
 The npm package in [`npm/`](../npm/README.md) wraps both builds in a typed API
-for browsers and Node.js and loads each build when it is first used. The
-package is not yet published to the npm registry and is built with
-`npm run build` in that directory.
+for browsers and Node.js and loads each build when it is first used. It covers
+PDF/A verification and conversion; the invoice functions are not wrapped yet.
+
+```bash
+npm install gopdfrab
+```
 
 ```js
 import { verify, convert } from "gopdfrab";

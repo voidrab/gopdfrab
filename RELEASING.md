@@ -11,7 +11,7 @@ which publishes every channel at once:
 | Scoop manifest in `voidrab/scoop-bucket` | GoReleaser | `SCOOP_BUCKET_GITHUB_TOKEN` is set |
 | winget manifest, as a pull request to `microsoft/winget-pkgs` | GoReleaser | `WINGET_GITHUB_TOKEN` is set, and the tag is not a pre-release |
 | `gopdfrab-bin` in the AUR | GoReleaser | `AUR_SSH_KEY` is set, and the tag is not a pre-release |
-| `gopdfrab` on npm (`npm/`) | `npm run build` | `NPM_TOKEN` is set, and GoReleaser succeeded |
+| `gopdfrab` on npm (`npm/`) | `npm run build` | GoReleaser succeeded, in `voidrab/gopdfrab` only |
 | GitHub Action copied to `voidrab/pdfa-action`, tagged `vX.Y.Z` and `vX` | the `action` job | `ACTION_REPO_TOKEN` is set, and the tag is not a pre-release |
 | Website: browser validator rebuilt, release post drafted, in a pull request on `SudoStar/gopdfrab-landing` | that repository's `release-post.yml`, started by the `site` job | `LANDING_DISPATCH_TOKEN` is set, and the tag is not a pre-release |
 
@@ -97,12 +97,16 @@ and add the public half of a new SSH key made without a passphrase
 `AUR_SSH_KEY`. The first push creates the `gopdfrab-bin` package. Users then
 run, for example, `yay -S gopdfrab-bin`.
 
-**npm.** Create an npm account (with two-factor authentication) that will
-own the `gopdfrab` package, create a granular access token that can publish
-packages, and store it as `NPM_TOKEN`. Publishing uses `--provenance`, so the
-npm page links each version to the workflow run that built it. Once the first
-version is published, you can switch to npm's trusted publishing for this
-workflow and delete the token.
+**npm.** The workflow publishes without a token, through npm's
+[trusted publishing](https://docs.npmjs.com/trusted-publishers/). On
+npmjs.com, open the settings of the `gopdfrab` package and add a trusted
+publisher: GitHub Actions, organisation `voidrab`, repository `gopdfrab`,
+workflow filename `release.yml`, no environment, with `npm publish` allowed.
+Do this shortly before a release, because npm drops a publisher that has not
+been used within 48 hours. npm checks the values only when the workflow
+publishes. If that fails, correct them and re-run the `npm` job. Publishing uses
+`--provenance`, so the npm page links each version to the workflow run that
+built it.
 
 **Marketplace action.** The Marketplace lists only an action whose metadata
 is at the root of its repository, in a repository without workflow files. So

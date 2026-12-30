@@ -27,6 +27,13 @@ Everything under `internal/` may change in any release.
   e-invoices.
 - Releases can publish to winget (`voidrab.gopdfrab`) and to the AUR
   (`gopdfrab-bin`).
+- The npm package accepts the `pdfa3b` profile, in the API and in the
+  `gopdfrab` command.
+
+### Changed
+
+- The npm package is published through npm's trusted publishing instead of an
+  access token. 1.11.0 is the first version on the npm registry.
 
 ## [1.11.0] - 2026-12-16
 

@@ -90,7 +90,7 @@ for _, r := range inv.Rules {
 | Scoop (Windows)       | `scoop bucket add voidrab https://github.com/voidrab/scoop-bucket` then `scoop install gopdfrab`    |
 | Docker                | `docker run --rm -v "$PWD:/work" ghcr.io/voidrab/gopdfrab verify /work`                            |
 | GitHub Actions        | [`voidrab/pdfa-action`](action/README.md), for PDF/A or, with `mode: invoice`, e-invoices          |
-| Browser and Node.js   | WebAssembly builds and a typed [npm package](npm/README.md)                                        |
+| Browser and Node.js   | `npm install gopdfrab`, a typed [package](npm/README.md) around the WebAssembly builds            |
 
 ## Why gopdfrab
 

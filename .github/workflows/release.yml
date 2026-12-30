@@ -68,9 +68,7 @@ jobs:
     needs: goreleaser
     permissions:
       contents: read
-      id-token: write   # npm provenance
-    env:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      id-token: write   # npm trusted publishing and provenance
     defaults:
       run:
         working-directory: npm
@@ -85,7 +83,7 @@ jobs:
     - name: Set up Node.js
       uses: actions/setup-node@v6
       with:
-        node-version: '22'
+        node-version: '24'  # trusted publishing needs npm 11.5.1 or later
         registry-url: 'https://registry.npmjs.org'
 
     - name: Build
@@ -97,10 +95,10 @@ jobs:
     - name: Set the version from the tag
       run: npm version --no-git-tag-version "${GITHUB_REF_NAME#v}"
 
+    # No token: npm trusts this workflow file in this repository, which is set
+    # up on npmjs.com (RELEASING.md). Renaming the file breaks that.
     - name: Publish
-      if: env.NPM_TOKEN != ''
-      env:
-        NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      if: github.repository == 'voidrab/gopdfrab'
       run: |
         # A re-run of the workflow must not fail on a version that is
         # already up; npm refuses to publish the same version twice.
@@ -117,8 +115,8 @@ jobs:
         esac
 
     - name: Skip publishing
-      if: env.NPM_TOKEN == ''
-      run: echo "::notice title=npm::NPM_TOKEN is not set; the package was built and tested but not published."
+      if: github.repository != 'voidrab/gopdfrab'
+      run: echo "::notice title=npm::Not voidrab/gopdfrab; the package was built and tested but not published."
 
   action:
     # Copies action/ to voidrab/pdfa-action, the repository the Marketplace

@@ -9,7 +9,7 @@
 // a worker host; here postMessage is replaced for the moment of start-up to
 // catch it, and put back after.
 
-const PROFILES = ["pdfa1b", "legacy1b", "pdfa2b", "pdf"];
+const PROFILES = ["pdfa1b", "legacy1b", "pdfa2b", "pdfa3b", "pdf"];
 
 /**
  * Makes the public API around a function that returns the bytes of a module.
