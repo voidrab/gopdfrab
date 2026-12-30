@@ -22,9 +22,7 @@ Everything under `internal/` may change in any release.
 
 ### Changed
 
-- The minimum Go version is 1.25, which `klauspost/compress` 1.20 needs.
-- `klauspost/compress` is updated to 1.20.2. It fixes a panic in its zstd
-  decoder (GHSA-fpmh-frq8-7rj8), which gopdfrab does not use.
+- Updated `klauspost/compress` to 1.20.2; the minimum Go version is now 1.25.
 
 ## [1.11.0] - 2026-12-16
 
