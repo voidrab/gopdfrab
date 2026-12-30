@@ -27,16 +27,17 @@ describe them in detail.
 
 The npm package in [`npm/`](../npm/README.md) wraps both builds in a typed API
 for browsers and Node.js and loads each build when it is first used. It covers
-PDF/A verification and conversion; the invoice functions are not wrapped yet.
+PDF/A verification and conversion and the invoice functions.
 
 ```bash
 npm install gopdfrab
 ```
 
 ```js
-import { verify, convert } from "gopdfrab";
+import { verify, verifyInvoice } from "gopdfrab";
 
 const result = await verify(pdfBytes, "pdfa2b");
+const invoice = await verifyInvoice(invoiceBytes);
 ```
 
 The [PDF/A check action](../action/README.md) verifies PDF files in GitHub

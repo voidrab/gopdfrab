@@ -20,4 +20,14 @@ const api = createApi(
   () => (go ??= importGo(() => import("../dist/wasm_exec.js"))),
 );
 
-export const { verify, convert, preload, profiles } = api;
+export const {
+  verify,
+  convert,
+  verifyInvoice,
+  verifyInvoiceXML,
+  convertInvoice,
+  renderInvoice,
+  exportInvoice,
+  preload,
+  profiles,
+} = api;

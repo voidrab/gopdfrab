@@ -7,6 +7,8 @@ conformance suites. Nothing is uploaded anywhere: the files stay in the page or
 the process.
 
 - PDF/A-1b, PDF/A-2b and PDF/A-3b verification, and conversion towards them
+- ZUGFeRD, Factur-X and XRechnung e-invoices: verify, create, render as HTML,
+  and export as JSON or CSV
 - Plain PDF structure verification against the Arlington object model
 - Every issue with its clause, page, check group and message
 - Works in browsers, Node.js 18+, and workers; TypeScript types included
@@ -45,9 +47,38 @@ const result = await convert(pdfBytes, "pdfa2b");
 // result.output is the converted PDF; result.residual lists what is left.
 ```
 
-`verify` loads a verify-only module (9 MB); `convert` loads the full module
-(18 MB), which also verifies. Each module is loaded once, on first use. Call
-`preload("verify")` or `preload("convert")` to load one in advance.
+## E-invoices
+
+```js
+import { verifyInvoice, verifyInvoiceXML, convertInvoice, renderInvoice, exportInvoice } from "gopdfrab";
+
+// A ZUGFeRD or Factur-X PDF: PDF/A-3b, the embedding and the EN 16931 rules.
+const verdict = await verifyInvoice(pdfBytes);
+for (const { code, severity, message } of [...verdict.issues, ...verdict.rules]) {
+  console.log(severity, code, message);
+}
+
+// XML on its own: CII or UBL, including XRechnung.
+const { valid, rules } = await verifyInvoiceXML(xml);
+
+// Embed CII XML in a PDF. output is a PDF/A-3b invoice.
+const { output } = await convertInvoice(pdfBytes, xml);
+
+// A PDF invoice or XML, as a web page ("de" or "en") or as data ("json" or "csv").
+const { html } = await renderInvoice(output, "en");
+const { text } = await exportInvoice(xml, "csv");
+```
+
+XML can be bytes or a string. DATEV export is only in the Go library and the
+native CLI.
+
+## Modules
+
+The package has a verify-only module (9 MB) and a full module (18 MB).
+`convert`, `convertInvoice` and `verifyInvoice` load the full one, the other
+functions the smaller one, unless the full one is already loaded. Each is
+loaded once, on first use. Call `preload("verify")` or `preload("convert")` to
+load one in advance.
 
 ## In the browser
 
@@ -77,9 +108,9 @@ npx gopdfrab convert -o report.pdfa.pdf report.pdf
 ```
 
 Exit codes: `0` conformant, `1` non-conformant, `2` error. The native CLI is
-faster, walks directories, and also checks and creates ZUGFeRD, Factur-X and
-XRechnung [e-invoices](https://gopdfrab.voidrab.com/zugferd), which this
-package does not do yet:
+faster, walks directories, and also has commands for
+[e-invoices](https://gopdfrab.voidrab.com/zugferd), which `npx gopdfrab` does
+not:
 `go install github.com/voidrab/gopdfrab/cmd/gopdfrab@latest`, or a binary from
 the [releases](https://github.com/voidrab/gopdfrab/releases).
 

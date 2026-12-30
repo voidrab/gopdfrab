@@ -25,6 +25,9 @@ Everything under `internal/` may change in any release.
 - [pre-commit](https://pre-commit.com) hooks: `gopdfrab-verify` checks staged
   PDFs against a PDF/A profile, and `gopdfrab-invoice` checks staged
   e-invoices.
+- The npm package verifies, creates, renders and exports e-invoices:
+  `verifyInvoice`, `verifyInvoiceXML`, `convertInvoice`, `renderInvoice` and
+  `exportInvoice`.
 - The npm package accepts the `pdfa3b` profile, in the API and in the
   `gopdfrab` command.
 

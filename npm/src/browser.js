@@ -24,8 +24,8 @@ const api = createApi(
 );
 
 /**
- * Sets where the modules are fetched from. Call it before the first verify,
- * convert or preload.
+ * Sets where the modules are fetched from. Call it before the first call to
+ * any other function.
  * @param {{ verify?: string | URL, convert?: string | URL }} next
  */
 export function setWasmUrls(next) {
@@ -33,4 +33,14 @@ export function setWasmUrls(next) {
   if (next.convert) urls.convert = new URL(next.convert, globalThis.location?.href);
 }
 
-export const { verify, convert, preload, profiles } = api;
+export const {
+  verify,
+  convert,
+  verifyInvoice,
+  verifyInvoiceXML,
+  convertInvoice,
+  renderInvoice,
+  exportInvoice,
+  preload,
+  profiles,
+} = api;
