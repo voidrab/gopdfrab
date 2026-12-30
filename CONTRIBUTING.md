@@ -29,7 +29,7 @@ please do not open a public issue for one.
 
 ## Building and testing
 
-Go 1.24 or newer. CI builds on 1.24 and 1.26.4, on Linux, macOS and
+Go 1.25 or newer. CI builds on 1.25 and 1.26.4, on Linux, macOS and
 Windows.
 
 ```bash
