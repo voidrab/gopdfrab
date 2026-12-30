@@ -1,6 +1,6 @@
 # Publishes a release when a version tag is pushed: the CLI archives, the
-# Homebrew cask, the Scoop manifest and the container image (GoReleaser), the
-# npm package, and a copy of the GitHub Action for the Marketplace. Then it
+# Homebrew cask, the Scoop and winget manifests, the AUR package and the
+# container image (GoReleaser), the npm package, and a copy of the GitHub Action for the Marketplace. Then it
 # tells the website about the release, which rebuilds its browser validator
 # and drafts a post in a pull request there.
 #
@@ -58,6 +58,8 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
         SCOOP_BUCKET_GITHUB_TOKEN: ${{ secrets.SCOOP_BUCKET_GITHUB_TOKEN }}
+        WINGET_GITHUB_TOKEN: ${{ secrets.WINGET_GITHUB_TOKEN }}
+        AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
 
   npm:
     runs-on: ubuntu-latest

@@ -20,6 +20,14 @@ Everything under `internal/` may change in any release.
 
 ## [Unreleased]
 
+### Added
+
+- [pre-commit](https://pre-commit.com) hooks: `gopdfrab-verify` checks staged
+  PDFs against a PDF/A profile, and `gopdfrab-invoice` checks staged
+  e-invoices.
+- Releases can publish to winget (`voidrab.gopdfrab`) and to the AUR
+  (`gopdfrab-bin`).
+
 ## [1.11.0] - 2026-12-16
 
 ### Added

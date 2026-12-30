@@ -48,6 +48,23 @@ instead.
     profile: pdfa2b
 ```
 
+To check files before they are committed, add the
+[pre-commit](https://pre-commit.com) hooks to `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/voidrab/gopdfrab
+    rev: v1.12.0
+    hooks:
+      - id: gopdfrab-verify            # PDF/A; the default profile is pdfa1b
+        args: [--profile, pdfa2b]
+      - id: gopdfrab-invoice           # ZUGFeRD, Factur-X, XRechnung and UBL
+        files: ^invoices/
+```
+
+`gopdfrab-invoice` judges every PDF and XML file it is given as an invoice, so
+limit it with `files`.
+
 Other CI systems can use the container image with
 `docker run --rm -v "$PWD:/work" ghcr.io/voidrab/gopdfrab verify /work`.
 
